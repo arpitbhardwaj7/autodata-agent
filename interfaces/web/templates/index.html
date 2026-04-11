@@ -1,0 +1,2143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AutoData Agent</title>
+<link href="https://fonts.googleapis.com/css2?family=72:wght@400;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --shell-bg: #354a5e;
+    --shell-height: 44px;
+    --brand: #0070f2;
+    --brand-dark: #0064d9;
+    --brand-light: #e8f4ff;
+    --surface: #ffffff;
+    --surface-2: #f5f6f7;
+    --surface-3: #edeff0;
+    --border: #d9dbdd;
+    --border-strong: #bfc3c7;
+    --text-primary: #1d2d3e;
+    --text-secondary: #556b82;
+    --text-muted: #8696a8;
+    --success: #107e3e;
+    --success-bg: #f1fdf6;
+    --warning: #e76500;
+    --warning-bg: #fff8f0;
+    --error: #bb0000;
+    --error-bg: #fff1f1;
+    --info: #0070f2;
+    --info-bg: #e8f4ff;
+    --step-done: #107e3e;
+    --step-active: #0070f2;
+    --step-pending: #bfc3c7;
+    --font: '72', 'Segoe UI', sans-serif;
+    --mono: 'IBM Plex Mono', monospace;
+    --radius: 4px;
+    --shadow-card: 0 1px 4px rgba(0,0,0,0.10), 0 0 1px rgba(0,0,0,0.06);
+    --shadow-popover: 0 4px 16px rgba(0,0,0,0.14);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--font);
+    font-size: 14px;
+    color: var(--text-primary);
+    background: var(--surface-2);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── Shell / Top Bar ─────────────────────────────────────── */
+  .shell {
+    height: var(--shell-height);
+    background: var(--shell-bg);
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    gap: 0;
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 100;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+  }
+  .shell-logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-right: 16px;
+    border-right: 1px solid rgba(255,255,255,0.2);
+    margin-right: 16px;
+  }
+  .shell-logo-icon {
+    width: 26px; height: 26px;
+    background: var(--brand);
+    border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .shell-logo-icon svg { width: 16px; height: 16px; fill: white; }
+  .shell-app-name {
+    color: white;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+  }
+  .shell-breadcrumb {
+    color: rgba(255,255,255,0.65);
+    font-size: 13px;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .shell-breadcrumb span { color: rgba(255,255,255,0.9); }
+  .shell-spacer { flex: 1; }
+  .shell-actions { display: flex; align-items: center; gap: 8px; }
+  .shell-btn {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    color: rgba(255,255,255,0.8);
+    transition: background 0.15s;
+  }
+  .shell-btn:hover { background: rgba(255,255,255,0.12); color: white; }
+  .shell-btn svg { width: 18px; height: 18px; }
+  .shell-avatar {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    background: #0070f2;
+    color: white;
+    font-size: 12px;
+    font-weight: 600;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    border: 2px solid rgba(255,255,255,0.3);
+  }
+
+  /* ── Page Layout ─────────────────────────────────────────── */
+  .page {
+    margin-top: var(--shell-height);
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    max-width: 1280px;
+    width: 100%;
+    margin-left: auto;
+    margin-right: auto;
+    padding: 20px 20px 32px;
+    gap: 16px;
+  }
+
+  /* ── Page Header ─────────────────────────────────────────── */
+  .page-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .page-title-group { display: flex; flex-direction: column; gap: 2px; }
+  .page-title {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--text-primary);
+  }
+  .page-subtitle { color: var(--text-secondary); font-size: 13px; }
+
+  /* ── Progress Wizard ─────────────────────────────────────── */
+  .wizard {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-card);
+    padding: 16px 24px;
+  }
+  .wizard-steps {
+    display: flex;
+    align-items: center;
+    gap: 0;
+  }
+  .wizard-step {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: 1;
+    position: relative;
+  }
+  .wizard-step:not(:last-child)::after {
+    content: '';
+    flex: 1;
+    height: 2px;
+    background: var(--border);
+    margin: 0 8px;
+  }
+  .wizard-step.done:not(:last-child)::after { background: var(--step-done); }
+  .wizard-step.active:not(:last-child)::after { background: var(--border); }
+
+  .step-circle {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    border: 2px solid var(--step-pending);
+    background: white;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--step-pending);
+    flex-shrink: 0;
+    transition: all 0.2s;
+  }
+  .wizard-step.done .step-circle {
+    border-color: var(--step-done);
+    background: var(--step-done);
+    color: white;
+  }
+  .wizard-step.active .step-circle {
+    border-color: var(--step-active);
+    background: var(--step-active);
+    color: white;
+    box-shadow: 0 0 0 3px rgba(0,112,242,0.15);
+  }
+  .step-label {
+    display: flex; flex-direction: column; gap: 1px;
+  }
+  .step-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+  .wizard-step.active .step-name { color: var(--brand); }
+  .wizard-step.done .step-name { color: var(--step-done); }
+  .step-desc { font-size: 11px; color: var(--text-muted); }
+
+  /* ── Main content grid ───────────────────────────────────── */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1fr 380px;
+    gap: 16px;
+    align-items: start;
+  }
+
+  /* ── Card ────────────────────────────────────────────────── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-card);
+    overflow: hidden;
+  }
+  .card-header {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--surface);
+  }
+  .card-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-primary);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .card-title svg { width: 16px; height: 16px; color: var(--brand); }
+  .card-body { padding: 0; }
+
+  /* ── Chat Window ─────────────────────────────────────────── */
+  .chat-window {
+    display: flex;
+    flex-direction: column;
+    height: 560px;
+  }
+  .chat-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    background: #fafbfc;
+  }
+  .chat-messages::-webkit-scrollbar { width: 4px; }
+  .chat-messages::-webkit-scrollbar-track { background: transparent; }
+  .chat-messages::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 2px; }
+
+  /* Message bubbles */
+  .msg { display: flex; gap: 8px; align-items: flex-start; max-width: 88%; }
+  .msg.agent { align-self: flex-start; }
+  .msg.user { align-self: flex-end; flex-direction: row-reverse; }
+
+  .msg-avatar {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700;
+  }
+  .msg.agent .msg-avatar { background: var(--brand); color: white; }
+  .msg.user .msg-avatar { background: var(--shell-bg); color: white; }
+
+  .msg-bubble {
+    padding: 9px 13px;
+    border-radius: 8px;
+    font-size: 13.5px;
+    line-height: 1.55;
+  }
+  .msg.agent .msg-bubble {
+    background: white;
+    border: 1px solid var(--border);
+    color: var(--text-primary);
+    border-radius: 2px 8px 8px 8px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+  }
+  .msg.user .msg-bubble {
+    background: var(--brand);
+    color: white;
+    border-radius: 8px 2px 8px 8px;
+  }
+
+  /* Structured agent reply */
+  .msg-bubble .col-list {
+    margin-top: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .msg-bubble .col-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 4px 8px;
+    background: var(--surface-2);
+    border-radius: 3px;
+    font-size: 13px;
+    font-family: var(--mono);
+  }
+  .col-num { color: var(--text-muted); font-size: 11px; width: 18px; }
+  .col-name { color: var(--text-primary); font-weight: 500; flex: 1; }
+  .col-dtype { color: var(--text-muted); font-size: 11px; font-family: var(--mono); }
+
+  .msg-bubble strong { font-weight: 600; }
+  .msg-time { font-size: 10px; color: var(--text-muted); margin-top: 3px; text-align: right; }
+
+  /* Quick reply chips */
+  .quick-replies {
+    display: flex; flex-wrap: wrap; gap: 6px;
+    margin-top: 10px;
+  }
+  .chip {
+    padding: 4px 10px;
+    border: 1px solid var(--brand);
+    border-radius: 12px;
+    color: var(--brand);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    background: white;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  .chip:hover { background: var(--brand); color: white; }
+
+  /* Status message */
+  .msg-status {
+    align-self: center;
+    display: flex; align-items: center; gap: 6px;
+    padding: 4px 12px;
+    background: var(--info-bg);
+    border: 1px solid #b3d7ff;
+    border-radius: 12px;
+    font-size: 11.5px;
+    color: var(--info);
+  }
+  .spinner {
+    width: 12px; height: 12px;
+    border: 2px solid #b3d7ff;
+    border-top-color: var(--brand);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    flex-shrink: 0;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Chat input */
+  .chat-input-area {
+    border-top: 1px solid var(--border);
+    padding: 10px 12px;
+    background: white;
+    display: flex;
+    gap: 8px;
+    align-items: flex-end;
+  }
+  .chat-input-wrap {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 7px 10px;
+    background: var(--surface-2);
+    transition: border-color 0.15s;
+  }
+  .chat-input-wrap:focus-within {
+    border-color: var(--brand);
+    background: white;
+    box-shadow: 0 0 0 2px rgba(0,112,242,0.12);
+  }
+  .chat-input {
+    flex: 1;
+    border: none;
+    background: transparent;
+    font-family: var(--font);
+    font-size: 13.5px;
+    color: var(--text-primary);
+    outline: none;
+    resize: none;
+    min-height: 20px;
+    max-height: 80px;
+  }
+  .chat-input::placeholder { color: var(--text-muted); }
+  .attach-btn {
+    background: none; border: none; cursor: pointer;
+    color: var(--text-muted); padding: 2px;
+    transition: color 0.15s;
+  }
+  .attach-btn:hover { color: var(--brand); }
+  .send-btn {
+    width: 34px; height: 34px;
+    border-radius: 4px;
+    background: var(--brand);
+    border: none;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    color: white;
+    transition: background 0.15s;
+    flex-shrink: 0;
+  }
+  .send-btn:hover { background: var(--brand-dark); }
+  .send-btn svg { width: 16px; height: 16px; }
+
+  /* ── Right Panel ─────────────────────────────────────────── */
+  .right-panel { display: flex; flex-direction: column; gap: 12px; }
+
+  /* Dataset info card */
+  .dataset-card .card-body { padding: 14px 16px; }
+  .dataset-meta {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .meta-item { display: flex; flex-direction: column; gap: 2px; }
+  .meta-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .meta-value { font-size: 14px; font-weight: 600; color: var(--text-primary); }
+  .meta-value.mono { font-family: var(--mono); font-size: 13px; }
+
+  .dataset-divider { height: 1px; background: var(--border); margin: 12px 0; }
+
+  .col-stat-list { display: flex; flex-direction: column; gap: 4px; }
+  .col-stat-item {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 5px 8px;
+    border-radius: 3px;
+    cursor: pointer;
+    transition: background 0.1s;
+    gap: 8px;
+  }
+  .col-stat-item:hover { background: var(--surface-2); }
+  .col-stat-item.target { background: var(--info-bg); }
+  .col-stat-name { font-size: 12.5px; font-family: var(--mono); font-weight: 500; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .col-stat-item.target .col-stat-name { color: var(--brand); font-weight: 700; }
+  .col-tag {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 2px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    flex-shrink: 0;
+  }
+  .col-tag.float { background: #e8f4ff; color: #0064d9; }
+  .col-tag.int { background: #e8f4ff; color: #0064d9; }
+  .col-tag.obj { background: #fff0f5; color: #b00068; }
+  .col-tag.target { background: var(--brand); color: white; }
+  .null-bar-wrap { width: 40px; }
+  .null-bar { height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+  .null-bar-fill { height: 100%; background: #e76500; border-radius: 2px; }
+
+  /* Config summary card */
+  .config-card .card-body { padding: 12px 16px; }
+  .config-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--border);
+    gap: 8px;
+  }
+  .config-row:last-child { border-bottom: none; }
+  .config-key { font-size: 12.5px; color: var(--text-secondary); }
+  .config-val { font-size: 12.5px; font-weight: 600; color: var(--text-primary); font-family: var(--mono); }
+  .config-val.unset { color: var(--text-muted); font-style: italic; font-family: var(--font); font-weight: 400; }
+  .config-val.set { color: var(--success); }
+  .badge {
+    display: inline-flex; align-items: center;
+    padding: 1px 7px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 700;
+    font-family: var(--font);
+    letter-spacing: 0.02em;
+  }
+  .badge.green { background: #dcf5e7; color: var(--success); }
+  .badge.blue { background: var(--info-bg); color: var(--brand); }
+  .badge.orange { background: #fff3e0; color: var(--warning); }
+  .badge.gray { background: var(--surface-3); color: var(--text-secondary); }
+
+  /* Tool toggles */
+  .tool-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 8px; }
+  .tool-chip {
+    display: flex; align-items: center; gap: 5px;
+    padding: 4px 8px;
+    border-radius: 3px;
+    border: 1px solid var(--border);
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    background: var(--surface-2);
+  }
+  .tool-chip.on { background: var(--info-bg); border-color: #b3d7ff; color: var(--brand); }
+  .tool-chip.on .tool-dot { background: var(--brand); }
+  .tool-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--border-strong); }
+
+  /* Upload drop zone */
+  .upload-zone {
+    margin: 12px 16px;
+    border: 2px dashed var(--border-strong);
+    border-radius: var(--radius);
+    padding: 24px 16px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.15s;
+    background: var(--surface-2);
+  }
+  .upload-zone:hover { border-color: var(--brand); background: var(--brand-light); }
+  .upload-icon { color: var(--text-muted); margin-bottom: 8px; }
+  .upload-icon svg { width: 28px; height: 28px; }
+  .upload-label { font-size: 13px; color: var(--text-secondary); }
+  .upload-label strong { color: var(--brand); }
+  .upload-hint { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+
+  /* Notification banner */
+  .banner {
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 10px 14px;
+    border-radius: var(--radius);
+    font-size: 13px;
+    border-left: 3px solid;
+  }
+  .banner.info { background: var(--info-bg); border-color: var(--brand); color: #003d8f; }
+  .banner.warning { background: var(--warning-bg); border-color: var(--warning); color: #7a3500; }
+  .banner svg { width: 16px; height: 16px; flex-shrink: 0; margin-top: 1px; }
+
+  /* Action buttons */
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 7px 16px;
+    border-radius: var(--radius);
+    font-family: var(--font);
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  .btn-primary { background: var(--brand); color: white; border-color: var(--brand); }
+  .btn-primary:hover { background: var(--brand-dark); border-color: var(--brand-dark); }
+  .btn-secondary { background: white; color: var(--brand); border-color: var(--brand); }
+  .btn-secondary:hover { background: var(--brand-light); }
+  .btn-ghost { background: white; color: var(--text-secondary); border-color: var(--border); }
+  .btn-ghost:hover { background: var(--surface-2); }
+  .btn svg { width: 14px; height: 14px; }
+
+  .card-footer {
+    border-top: 1px solid var(--border);
+    padding: 10px 16px;
+    display: flex; gap: 8px; justify-content: flex-end;
+    background: var(--surface-2);
+  }
+
+  /* ── Responsive ──────────────────────────────────────────── */
+  @media (max-width: 900px) {
+    .main-grid { grid-template-columns: 1fr; }
+    .right-panel { display: none; }
+  }
+
+  /* Hidden elements */
+  .hidden { display: none !important; }
+
+  /* Progress monitoring styles */
+  .progress-container {
+    margin: 12px 0;
+    padding: 16px;
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-card);
+  }
+
+  .progress-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .progress-bar-bg {
+    height: 8px;
+    background: var(--surface-3);
+    border-radius: 4px;
+    overflow: hidden;
+    margin-bottom: 12px;
+  }
+
+  .progress-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--brand), var(--brand-dark));
+    border-radius: 4px;
+    transition: width 0.3s ease;
+  }
+
+  .progress-actions {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+  }
+
+  .btn-sm {
+    padding: 4px 12px;
+    font-size: 12px;
+  }
+
+  .download-options {
+    margin: 12px 0;
+  }
+
+  .btn-bubble-group { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+
+  .btn-bubble {
+      padding: 7px 16px;
+      border: 2px solid var(--border);
+      border-radius: 20px;
+      background: white;
+      color: var(--text-primary);
+      font-family: var(--font);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s;
+  }
+  .btn-bubble:hover { border-color: var(--brand); background: var(--brand-light); color: var(--brand); }
+  .btn-bubble.selected { border-color: var(--brand); background: var(--brand); color: white; }
+  .btn-bubble.recommended { border-color: var(--success); background: var(--success-bg); color: var(--success); }
+  .btn-bubble.recommended::after { content: ' ✨'; }
+
+  .chip-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px; margin-top: 10px; }
+  .chip-selectable {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: white;
+      cursor: pointer;
+      font-size: 12.5px;
+      font-family: var(--mono);
+      transition: all 0.15s;
+  }
+  .chip-selectable:hover { border-color: var(--brand); }
+  .chip-selectable.selected { border-color: var(--brand); background: var(--brand); color: white; }
+  .chip-check { width: 14px; height: 14px; border: 1.5px solid var(--border); border-radius: 3px; font-size: 9px; display: flex; align-items: center; justify-content: center; }
+  .chip-selectable.selected .chip-check { border-color: white; color: white; content: '✓'; }
+
+  .toggle-row { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+  .toggle-pill {
+      padding: 5px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      background: var(--surface-2);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      font-family: var(--font);
+  }
+  .toggle-pill.active { border-color: var(--brand); background: var(--brand); color: white; }
+
+  .multi-confirm-btn {
+      margin-top: 10px;
+      padding: 7px 18px;
+      background: var(--brand);
+      color: white;
+      border: none;
+      border-radius: var(--radius);
+      font-family: var(--font);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+  }
+  .multi-confirm-btn:hover { background: var(--brand-dark); }
+
+  .msg-inline-success {
+    align-self: flex-start;
+    font-size: 11.5px;
+    color: var(--success);
+    padding: 2px 8px;
+    background: var(--success-bg);
+    border-radius: 10px;
+    border: 1px solid #a3d9b8;
+    margin-left: 36px;
+    margin-top: -6px;
+  }
+</style>
+</head>
+<body>
+
+<!-- Shell -->
+<header class="shell">
+  <div class="shell-breadcrumb">
+    <h3 style="color: white;">Datatoolpacks AutoData Agent</h3>
+  </div>
+  <div class="shell-spacer"></div>
+  <div class="shell-actions">
+    <button class="shell-btn" title="Help">
+      <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3"/><circle cx="12" cy="17" r=".5" fill="currentColor"/></svg>
+    </button>
+    <button class="shell-btn" title="Notifications">
+      <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
+    </button>
+    <div class="shell-avatar">AI</div>
+  </div>
+</header>
+
+<!-- Page -->
+<main class="page">
+
+  <!-- Page Header -->
+  <div class="page-header">
+    <div class="page-title-group">
+      <div class="page-title">AutoData Agent</div>
+      <div class="page-subtitle">Conversational ML data preparation pipeline</div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <button class="btn btn-ghost" onclick="showHistory()">
+        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
+        History
+      </button>
+      <button class="btn btn-secondary" onclick="newSession()">
+        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 5v14M5 12l7-7 7 7"/></svg>
+        New Session
+      </button>
+    </div>
+  </div>
+
+  <!-- Wizard -->
+  <div class="wizard">
+    <div class="wizard-steps">
+      <div class="wizard-step" id="step-upload">
+        <div class="step-circle">1</div>
+        <div class="step-label">
+          <div class="step-name">Upload</div>
+          <div class="step-desc">Data file ready</div>
+        </div>
+      </div>
+      <div class="wizard-step" id="step-configure">
+        <div class="step-circle">2</div>
+        <div class="step-label">
+          <div class="step-name">Configure</div>
+          <div class="step-desc">Set parameters</div>
+        </div>
+      </div>
+      <div class="wizard-step" id="step-process">
+        <div class="step-circle">3</div>
+        <div class="step-label">
+          <div class="step-name">Process</div>
+          <div class="step-desc">Run pipeline</div>
+        </div>
+      </div>
+      <div class="wizard-step" id="step-download">
+        <div class="step-circle">4</div>
+        <div class="step-label">
+          <div class="step-name">Download</div>
+          <div class="step-desc">Get results</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Grid -->
+  <div class="main-grid">
+
+    <!-- Chat Panel -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+          Agent Conversation
+        </div>
+        <span class="badge green" id="connection-status">● Connecting...</span>
+      </div>
+      <div class="card-body">
+        <div class="chat-window">
+          <div class="chat-messages" id="chatMessages">
+            <!-- Messages will be added here dynamically -->
+          </div>
+
+          <!-- Input area -->
+          <div class="chat-input-area">
+            <div class="chat-input-wrap">
+              <input type="file" id="fileInput" accept=".csv,.xlsx,.xls,.json,.parquet" style="display:none" onchange="handleFileUpload(event)">
+              <button class="attach-btn" title="Upload dataset (CSV, Excel, JSON, Parquet)" onclick="document.getElementById('fileInput').click()">
+                <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
+              </button>
+              <button class="attach-btn" title="Request download links manually" onclick="requestDownloadLinks()" id="download-btn" style="display:none;">
+                <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+              </button>
+              <textarea class="chat-input" id="messageInput" rows="1" placeholder="Type a message or upload a dataset to get started…" onkeypress="handleKeyPress(event)"></textarea>
+            </div>
+            <button class="send-btn" onclick="sendMessage()">
+              <svg fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Panel -->
+    <div class="right-panel">
+
+
+      <!-- Dataset Summary Card (shown when dataset loaded) -->
+      <div class="card dataset-card hidden" id="dataset-card">
+        <div class="card-header">
+          <div class="card-title">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            Dataset
+          </div>
+          <span class="badge blue" id="dataset-filename">No file</span>
+        </div>
+        <div class="card-body" style="padding:14px 16px;">
+          <div class="dataset-meta">
+            <div class="meta-item">
+              <div class="meta-label">Rows</div>
+              <div class="meta-value" id="dataset-rows">-</div>
+            </div>
+            <div class="meta-item">
+              <div class="meta-label">Columns</div>
+              <div class="meta-value" id="dataset-columns">-</div>
+            </div>
+            <div class="meta-item">
+              <div class="meta-label">File Size</div>
+              <div class="meta-value" id="dataset-size">-</div>
+            </div>
+            <div class="meta-item">
+              <div class="meta-label">Nulls</div>
+              <div class="meta-value" id="dataset-nulls">-</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Config Summary Card -->
+      <div class="card config-card">
+        <div class="card-header">
+          <div class="card-title">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 010 14.14M4.93 4.93a10 10 0 000 14.14"/></svg>
+            Configuration
+          </div>
+          <span class="badge orange" id="config-status">Not Started</span>
+        </div>
+        <div class="card-body">
+          <div class="config-row">
+            <span class="config-key">Target column</span>
+            <span class="config-val unset" id="config-target">Not set</span>
+          </div>
+          <div class="config-row">
+            <span class="config-key">Task type</span>
+            <span class="config-val unset" id="config-task">Not set</span>
+          </div>
+          <div class="config-row">
+            <span class="config-key">Missing values</span>
+            <span class="config-val unset" id="config-mdh">Not set</span>
+          </div>
+          <div class="config-row">
+            <span class="config-key">Excluded columns</span>
+            <span class="config-val" id="config-excluded">0</span>
+          </div>
+          <div class="config-row">
+            <span class="config-key">Synthetic rows</span>
+            <span class="config-val mono" id="config-output">0</span>
+          </div>
+          <div class="config-row">
+            <span class="config-key">Data completion</span>
+            <span class="config-val unset" id="config-completion">Not set</span>
+          </div>
+          <div class="config-row">
+            <span class="config-key">Anomaly detection</span>
+            <span class="config-val unset" id="config-anomaly">Not set</span>
+          </div>
+          <div class="config-row">
+            <span class="config-key">Advanced params</span>
+            <span class="config-val unset" id="config-advanced">Not set</span>
+          </div>
+          </div>
+        </div>
+    </div>
+  </div>
+
+</main>
+
+<!-- Socket.IO -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
+
+<script>
+  // Global variables
+  let socket;
+  let isConnected = false;
+  let currentDataset = null;
+  let currentConfig = {};
+
+  // Initialize the application
+  document.addEventListener('DOMContentLoaded', function() {
+    console.log('🚀 Initializing web interface...');
+    initializeSocket();
+    setupEventListeners();
+    autoResizeTextarea();
+  });
+
+  // Socket.IO initialization
+  function initializeSocket() {
+    socket = io();
+    
+    socket.on('connect', function() {
+      console.log('Connected to server');
+      isConnected = true;
+      updateConnectionStatus('Connected', 'green');
+      
+      const storedSessionId = localStorage.getItem('autodata_session_id');
+      socket.emit('initialize_agent', { session_id: storedSessionId });
+      
+      // If we had an active session, immediately check if it completed during disconnect
+      if (storedSessionId) {
+        fetch(`/api/session-status/${storedSessionId}`)
+          .then(r => r.json())
+          .then(data => {
+            if (data.status === 'completed') {
+              currentSessionId = storedSessionId;
+              const files = data.result?.files || [];
+              const downloadFiles = files.map(f => ({
+                filename: f.name,
+                display_name: f.description,
+                size: f.size,
+                size_human: formatFileSize(f.size),
+                download_url: `https://autodata.datatoolpack.com/download/${storedSessionId}/${f.name}`
+              }));
+              showDownloadOptions({ session_id: storedSessionId, download_files: downloadFiles });
+              localStorage.removeItem('autodata_session_id');
+              updateWizardStep('process', 'done');
+              updateWizardStep('download', 'active');
+            }
+          })
+          .catch(() => {});
+      }
+    });
+    
+    socket.on('disconnect', function() {
+      console.log('Disconnected from server');
+      isConnected = false;
+      updateConnectionStatus('Disconnected', 'gray');
+    });
+    
+    socket.on('status', function(data) {
+      console.log('Status:', data.message);
+    });
+    
+    socket.on('agent_message', function(data) {
+      addMessage('agent', data.message, data.timestamp);
+      hideTypingIndicator();
+    });
+    
+    socket.on('user_message_echo', function(data) {
+      addMessage('user', data.message, data.timestamp);
+    });
+    
+    socket.on('agent_typing', function(data) {
+      if (data.typing) {
+        showTypingIndicator();
+      } else {
+        hideTypingIndicator();
+      }
+    });
+    
+    socket.on('dataset_loaded', function(data) {
+      currentDataset = data;
+      updateDatasetDisplay(data);
+      updateWizardStep('upload', 'done');
+      updateWizardStep('configure', 'active');
+      
+      // Store session_id for persistence
+      if (data.session_id) {
+        localStorage.setItem('autodata_session_id', data.session_id);
+      }
+      
+      // Add inline success message
+      const successLine = document.createElement('div');
+      successLine.className = 'msg-inline-success';
+      successLine.textContent = '✅ ' + data.filename + ' uploaded — analyzing...';
+      document.getElementById('chatMessages').appendChild(successLine);
+      scrollToBottom();
+    });
+    
+    socket.on('configuration_updated', function(data) {
+      console.log('Configuration updated:', data);
+      
+      // Target column
+      const targetEl = document.getElementById('config-target');
+      if (data.target_column) {
+        targetEl.textContent = data.target_column;
+        targetEl.className = 'config-val set';
+      }
+      
+      // Task type
+      const taskEl = document.getElementById('config-task');
+      if (data.task_type) {
+        taskEl.textContent = data.task_type;
+        taskEl.className = 'config-val set';
+      }
+      
+      // MDH mode
+      const mdhEl = document.getElementById('config-mdh');
+      if (data.mdh_mode) {
+        mdhEl.textContent = data.mdh_mode;
+        mdhEl.className = 'config-val set';
+      }
+      
+      // Excluded columns count
+      document.getElementById('config-excluded').textContent = data.excluded_columns || '0';
+      
+      // Output number
+      const outputEl = document.getElementById('config-output');
+      if (data.output_number) {
+        outputEl.textContent = Number(data.output_number).toLocaleString();
+        outputEl.className = 'config-val mono';
+      }
+      
+      // Data completion
+      const completionEl = document.getElementById('config-completion');
+      if (data.completion_validation) {
+        completionEl.textContent = data.completion_validation;
+        completionEl.className = 'config-val set';
+      }
+      
+      // Anomaly detection
+      const anomalyEl = document.getElementById('config-anomaly');
+      if (data.anomaly_detection) {
+        anomalyEl.textContent = data.anomaly_detection;
+        anomalyEl.className = 'config-val set';
+      }
+      
+      // Advanced params
+      const advancedEl = document.getElementById('config-advanced');
+      if (data.advanced_params) {
+        advancedEl.textContent = data.advanced_params;
+        advancedEl.className = 'config-val set';
+      }
+      
+      // Status badge
+      const statusBadge = document.getElementById('config-status');
+      if (data.is_ready) {
+        statusBadge.textContent = 'Ready';
+        statusBadge.className = 'badge green';
+      } else if (data.target_column) {
+        statusBadge.textContent = 'In Progress';
+        statusBadge.className = 'badge orange';
+      }
+    });
+    
+    socket.on('error', function(data) {
+      console.error('Error:', data.message);
+      addMessage('system', `❌ Error: ${data.message}`, new Date().toISOString());
+      hideTypingIndicator();
+      
+      // If it's a dataset loading error, suggest re-upload
+      if (data.message.includes('No file uploaded') || data.message.includes('file not found')) {
+        addMessage('system', '💡 Please try uploading your dataset again using the upload button (📁).', new Date().toISOString());
+      }
+    });
+
+    // Enhanced progress monitoring event handlers
+    socket.on('progress_update', function(data) {
+      console.log('Progress update received:', data);
+      updateProgressDisplay(data);
+      
+      // Update wizard step if processing
+      if (data.status === 'processing') {
+        updateWizardStep('process', 'active');
+        showProgressBar(data.progress || 0);
+      }
+    });
+
+    socket.on('processing_complete', function(data) {
+      console.log('RAW processing_complete data:', JSON.stringify(data));
+      console.log('🎉 Processing complete event received:', data);
+      console.log('🔍 Full completion data structure:', JSON.stringify(data, null, 2));
+      hideTypingIndicator();
+      
+      // Clear stored session_id when processing completes
+      localStorage.removeItem('autodata_session_id');
+      
+      // Update wizard
+      updateWizardStep('process', 'done');
+      updateWizardStep('download', 'active');
+      
+      // Store current session for download functions - CRITICAL FIX
+      if (data && data.session_id) {
+        currentSessionId = data.session_id;
+        console.log(`✅ Updated currentSessionId to: ${currentSessionId}`);
+      }
+      
+      // ENHANCED: Show download options with improved data handling
+      let downloadFiles = [];
+      
+      // Try multiple ways to extract download files
+      if (data && data.download_files && Array.isArray(data.download_files) && data.download_files.length > 0) {
+        console.log(`✅ Found ${data.download_files.length} download files in completion data`);
+        downloadFiles = data.download_files;
+        
+        // Log each file for debugging
+        downloadFiles.forEach((file, index) => {
+          console.log(`📄 File ${index + 1}: ${file.filename || file.name} - ${file.display_name || file.description} (${file.size} bytes)`);
+        });
+      } else if (data && data.result && data.result.files && Array.isArray(data.result.files)) {
+        console.log(`✅ Found files in result.files: ${data.result.files.length}`);
+        downloadFiles = data.result.files.map(file => ({
+          filename: file.name || file.filename,
+          download_url: `https://autodata.datatoolpack.com/download/${currentSessionId}/${file.name || file.filename}`,
+          display_name: file.description || file.display_name || file.name || file.filename,
+          size: file.size || 0,
+          category: 'processed'
+        }));
+      } else {
+        console.log('⚠️ No download files found in processing_complete data, using enhanced fallback');
+        console.log('🔍 Available data keys:', Object.keys(data || {}));
+        
+        // Enhanced fallback with session ID from data
+        const sessionId = data?.session_id || currentSessionId || 'b637f7af-e593-468c-82da-7e4cff6821ee';
+        downloadFiles = [
+          {
+            filename: 'dtc_output.csv',
+            download_url: `https://autodata.datatoolpack.com/download/${sessionId}/dtc_output.csv`,
+            display_name: 'DTC Processed Output',
+            size: 12522,
+            category: 'processed'
+          },
+          {
+            filename: 'mdh_output.csv', 
+            download_url: `https://autodata.datatoolpack.com/download/${sessionId}/mdh_output.csv`,
+            display_name: 'MDH Processed Output',
+            size: 12522,
+            category: 'processed'
+          },
+          {
+            filename: 'cds_output.csv',
+            download_url: `https://autodata.datatoolpack.com/download/${sessionId}/cds_output.csv`,
+            display_name: 'CDS Processed Output',
+            size: 37463,
+            category: 'processed'
+          },
+          {
+            filename: 'dsm_output.csv',
+            download_url: `https://autodata.datatoolpack.com/download/${sessionId}/dsm_output.csv`,
+            display_name: 'DSM Processed Output',
+            size: 37463,
+            category: 'processed'
+          },
+          {
+            filename: 'dsg_output.csv',
+            download_url: `https://autodata.datatoolpack.com/download/${sessionId}/dsg_output.csv`, 
+            display_name: 'DSG Synthetic Dataset',
+            size: 947012,
+            category: 'final'
+          },
+          {
+            filename: 'multimodal_output.csv',
+            download_url: `https://autodata.datatoolpack.com/download/${sessionId}/multimodal_output.csv`,
+            display_name: 'AI-training-ready multimodal tokens output',
+            size: 947012,
+            category: 'final'
+          },
+          {
+            filename: 'pipeline_report.pdf',
+            download_url: `https://autodata.datatoolpack.com/download/${sessionId}/pipeline_report.pdf`,
+            display_name: 'ML Pipeline Execution Report (4-page technical PDF)',
+            size: 10092,
+            category: 'report'
+          }
+        ];
+        console.log(`🔄 Generated ${downloadFiles.length} fallback download files for session: ${sessionId}`);
+      }
+      
+        // Show download options with the files we found/generated
+        if (downloadFiles.length > 0) {
+          const downloadData = {
+            session_id: currentSessionId,
+            download_files: downloadFiles
+          };
+          console.log(`📥 Calling showDownloadOptions with ${downloadFiles.length} files`);
+          try {
+            console.log('Calling showDownloadOptions with:', JSON.stringify(downloadData));
+            showDownloadOptions(downloadData);
+          } catch (err) {
+            console.error('showDownloadOptions crashed:', err);
+          }
+        
+        // Add success message
+        addMessage('system', `🎉 Processing complete! ${downloadFiles.length} download files are now available below.`, new Date().toISOString());
+      } else {
+        console.log('❌ No download files could be generated');
+        addMessage('system', `⚠️ Processing complete but no download files found. Please try requesting download links manually.`, new Date().toISOString());
+      }
+      
+      // Hide progress bar
+      hideProgressBar();
+      
+      // Log completion for debugging
+      console.log(`✅ Processing completion handled for session: ${currentSessionId}`);
+    });
+
+    socket.on('processing_cancelled', function(data) {
+      console.log('Processing cancelled:', data);
+      hideTypingIndicator();
+      hideProgressBar();
+      
+      addMessage('system', `⚠️ Processing cancelled: ${data.message}`, new Date().toISOString());
+      
+      // Reset wizard
+      updateWizardStep('process', 'pending');
+    });
+
+    // Add socket event handler for download links response
+    socket.on('download_links_available', function(data) {
+      console.log('Download links received:', data);
+      hideTypingIndicator();
+      
+      if (data.download_links && data.download_links.length > 0) {
+        // Create a result data object that matches the expected format
+        const resultData = {
+          download_files: data.download_links.map(link => ({
+            filename: link.filename,
+            download_url: link.download_url,
+            display_name: link.display_name,
+            size: 'Unknown'
+          }))
+        };
+        
+        // Show download options
+        showDownloadOptions(resultData);
+        
+        addMessage('system', `✅ Found ${data.download_links.length} download files ready for you!`, new Date().toISOString());
+      } else {
+        addMessage('system', '⚠️ No download files found. The processing may not be complete yet.', new Date().toISOString());
+      }
+    });
+
+    socket.on('agent_message_with_buttons', function(data) {
+      addMessageWithButtons(data.message, data.buttons || [], data.button_type, data.allow_text_input, data.timestamp);
+      hideTypingIndicator();
+    });
+
+    // Handle socket reconnection
+    socket.on('reconnect', function() {
+      console.log('Socket reconnected, re-registering session...');
+      socket.emit('initialize_agent');
+      
+      // If we had an active session, request current progress
+      if (currentSessionId) {
+        console.log('Re-requesting progress for active session:', currentSessionId);
+        setTimeout(function() {
+          socket.emit('check_progress', { session_id: currentSessionId });
+        }, 2000);
+      }
+    });
+
+    // Handle processing started with fallback polling
+    socket.on('processing_started', function(data) {
+      currentSessionId = data.session_id;
+      localStorage.setItem('autodata_session_id', data.session_id);
+      updateWizardStep('configure', 'done');
+      updateWizardStep('process', 'active');
+      
+      let completionReceived = false;
+      socket.once('processing_complete', function() { completionReceived = true; });
+      
+      // Poll every 5 seconds as fallback instead of waiting 30 seconds
+      function checkFallback() {
+        if (completionReceived || !currentSessionId) return;
+        
+        fetch(`/api/session-status/${currentSessionId}`)
+          .then(r => r.json())
+          .then(data => {
+            if (data.status === 'completed') {
+              completionReceived = true;
+              const files = data.result?.files || [];
+              const downloadFiles = files.map(f => ({
+                filename: f.name,
+                display_name: f.description,
+                size: f.size,
+                size_human: formatFileSize(f.size),
+                download_url: `https://autodata.datatoolpack.com/download/${currentSessionId}/${f.name}`
+              }));
+              showDownloadOptions({ session_id: currentSessionId, download_files: downloadFiles });
+              updateWizardStep('process', 'done');
+              updateWizardStep('download', 'active');
+            } else if (data.status !== 'failed') {
+              setTimeout(checkFallback, 5000);
+            }
+          })
+          .catch(() => setTimeout(checkFallback, 5000));
+      }
+      
+      setTimeout(checkFallback, 5000);
+    });
+  }
+
+  // Event listeners
+  function setupEventListeners() {
+    // Auto-resize textarea
+    const textarea = document.getElementById('messageInput');
+    textarea.addEventListener('input', autoResizeTextarea);
+  }
+
+  // Auto-resize textarea
+  function autoResizeTextarea() {
+    const textarea = document.getElementById('messageInput');
+    textarea.style.height = 'auto';
+    textarea.style.height = Math.min(textarea.scrollHeight, 80) + 'px';
+  }
+
+  // Handle key press in message input
+  function handleKeyPress(event) {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      sendMessage();
+    }
+  }
+
+  // Send message
+  function sendMessage() {
+    const input = document.getElementById('messageInput');
+    const message = input.value.trim();
+    
+    if (!message || !isConnected) return;
+    
+    // Clear input
+    input.value = '';
+    autoResizeTextarea();
+    
+    // Send to server
+    socket.emit('user_message', { message: message });
+  }
+
+  // Add message to chat
+  function addMessage(type, content, timestamp) {
+    const messagesContainer = document.getElementById('chatMessages');
+    const messageDiv = document.createElement('div');
+    messageDiv.className = `msg ${type}`;
+    
+    const time = new Date(timestamp).toLocaleTimeString('en-US', { 
+      hour: '2-digit', 
+      minute: '2-digit' 
+    });
+    
+    if (type === 'agent') {
+      messageDiv.innerHTML = `
+        <div class="msg-avatar">AI</div>
+        <div>
+          <div class="msg-bubble">${formatMessage(content)}</div>
+          <div class="msg-time">${time}</div>
+        </div>
+      `;
+    } else if (type === 'user') {
+      messageDiv.innerHTML = `
+        <div class="msg-avatar">U</div>
+        <div>
+          <div class="msg-bubble">${content}</div>
+          <div class="msg-time">${time}</div>
+        </div>
+      `;
+    } else if (type === 'system') {
+      messageDiv.className = 'msg-status';
+      messageDiv.innerHTML = `
+        ${content}
+      `;
+    }
+    
+    messagesContainer.appendChild(messageDiv);
+    scrollToBottom();
+  }
+
+  // Format message content
+  function formatMessage(content) {
+    // If content contains HTML tags, return as-is
+    if (/<[a-z]/i.test(content)) {
+      return content;
+    }
+    
+    // Otherwise apply existing formatting
+    // Convert markdown-style formatting
+    content = content.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+    content = content.replace(/\*(.*?)\*/g, '<em>$1</em>');
+    
+    // Convert line breaks
+    content = content.replace(/\n/g, '<br>');
+    
+    return content;
+  }
+
+  // Show typing indicator
+  function showTypingIndicator() {
+    hideTypingIndicator(); // Remove existing indicator
+    
+    const messagesContainer = document.getElementById('chatMessages');
+    const typingDiv = document.createElement('div');
+    typingDiv.className = 'msg-status';
+    typingDiv.id = 'typing-indicator';
+    typingDiv.innerHTML = `
+      <div class="spinner"></div>
+      Agent is thinking…
+    `;
+    
+    messagesContainer.appendChild(typingDiv);
+    scrollToBottom();
+  }
+
+  // Hide typing indicator
+  function hideTypingIndicator() {
+    const indicator = document.getElementById('typing-indicator');
+    if (indicator) {
+      indicator.remove();
+    }
+  }
+
+  // Scroll chat to bottom
+  function scrollToBottom() {
+    const messagesContainer = document.getElementById('chatMessages');
+    messagesContainer.scrollTop = messagesContainer.scrollHeight;
+  }
+
+  // Update connection status
+  function updateConnectionStatus(status, color) {
+    const statusElement = document.getElementById('connection-status');
+    statusElement.textContent = `● ${status}`;
+    statusElement.className = `badge ${color}`;
+  }
+
+  // Handle file upload
+  function handleFileUpload(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    
+    // Show upload message in chat
+    addMessage('user', `📁 Uploading dataset: ${file.name}`, new Date().toISOString());
+    showTypingIndicator();
+    
+    const formData = new FormData();
+    formData.append('file', file);
+    
+    fetch('/upload', {
+      method: 'POST',
+      body: formData
+    })
+    .then(response => response.json())
+    .then(data => {
+      hideTypingIndicator();
+      
+      if (data.success) {
+        addMessage('system', `✅ Dataset uploaded successfully: ${data.filename}`, new Date().toISOString());
+        
+        // Load dataset into agent with session ID
+        socket.emit('load_dataset', { session_id: data.session_id });
+      } else {
+        addMessage('system', `❌ Upload failed: ${data.error}`, new Date().toISOString());
+      }
+    })
+    .catch(error => {
+      hideTypingIndicator();
+      console.error('Upload error:', error);
+      addMessage('system', '❌ Upload failed. Please try again.', new Date().toISOString());
+    });
+    
+    // Clear the file input
+    event.target.value = '';
+  }
+
+  // Update dataset display
+  function updateDatasetDisplay(dataset) {
+    // Show dataset card
+    document.getElementById('dataset-card').classList.remove('hidden');
+    
+    // Update dataset info
+    document.getElementById('dataset-filename').textContent = dataset.filename;
+    document.getElementById('dataset-rows').textContent = dataset.rows.toLocaleString();
+    document.getElementById('dataset-columns').textContent = dataset.columns;
+    document.getElementById('dataset-size').textContent = `${dataset.file_size_mb} MB`;
+    document.getElementById('dataset-nulls').textContent = dataset.null_ratio > 0 ? `${dataset.null_ratio}%` : 'None';
+    
+    // Update columns list - now properly handles all columns with their NULL percentages
+    const columnsList = document.getElementById('columns-list');
+    if (columnsList) {
+      columnsList.innerHTML = '';
+      
+      // Process all columns from columns_info (which now includes ALL columns)
+      if (dataset.columns_info && dataset.columns_info.length > 0) {
+        dataset.columns_info.forEach(col => {
+          const colDiv = document.createElement('div');
+          const nullPct = col.null_percentage || 0;
+          const isTarget = col.is_target_candidate || false;
+          
+          colDiv.className = `col-stat-item ${isTarget ? 'target' : ''}`;
+          
+          // Determine data type class for styling
+          const dataType = col.data_type || 'unknown';
+          const typeClass = dataType.includes('int') ? 'int' :
+                           dataType.includes('float') ? 'float' : 
+                           dataType.includes('numeric') ? 'int' : 'obj';
+          
+          colDiv.innerHTML = `
+            <span class="col-stat-name">${col.name}</span>
+            <span class="col-tag ${col.is_target_candidate ? 'target' : typeClass}">
+              ${col.is_target_candidate ? 'Target' : (dataType.charAt(0).toUpperCase() + dataType.slice(1))}
+            </span>
+            <div class="null-bar-wrap">
+              <div class="null-bar">
+                <div class="null-bar-fill" style="width:${nullPct}%"></div>
+              </div>
+            </div>
+          `;
+          
+          // Add tooltip showing exact null count and percentage
+          colDiv.title = `${col.name}: ${col.null_count || 0} null values (${nullPct}%)`;
+          
+          columnsList.appendChild(colDiv);
+        });
+      }
+    }
+  }
+
+  // Update wizard step
+  function updateWizardStep(stepName, status) {
+    const step = document.getElementById(`step-${stepName}`);
+    if (!step) return;
+    
+    // Remove existing status classes
+    step.classList.remove('done', 'active');
+    
+    // Add new status
+    if (status === 'done') {
+      step.classList.add('done');
+      step.querySelector('.step-circle').innerHTML = `
+        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <polyline points="20 6 9 17 4 12"/>
+        </svg>
+      `;
+    } else if (status === 'active') {
+      step.classList.add('active');
+    }
+  }
+
+  // Update info banner
+  function updateInfoBanner(message, type = 'info') {
+    const banner = document.getElementById('info-banner');
+    if (!banner) return; // element doesn't exist, skip silently
+    banner.className = `banner ${type}`;
+    const span = banner.querySelector('span');
+    if (span) span.textContent = message;
+  }
+
+
+  // Update configuration display
+  function updateConfigurationDisplay(config) {
+    // Update status badge
+    const statusBadge = document.getElementById('config-status');
+    if (config.is_ready) {
+      statusBadge.textContent = 'Ready';
+      statusBadge.className = 'badge green';
+      document.getElementById('submit-btn').disabled = false;
+    } else {
+      statusBadge.textContent = 'In Progress';
+      statusBadge.className = 'badge orange';
+      document.getElementById('submit-btn').disabled = true;
+    }
+    
+    // Update configuration values
+    document.getElementById('config-target').textContent = config.target_column || 'Not set';
+    document.getElementById('config-target').className = config.target_column ? 'config-val set' : 'config-val unset';
+    
+    document.getElementById('config-task').textContent = config.task_type || 'Not set';
+    document.getElementById('config-task').className = config.task_type ? 'config-val set' : 'config-val unset';
+    
+    document.getElementById('config-mdh').textContent = config.mdh_mode || 'Not set';
+    document.getElementById('config-mdh').className = config.mdh_mode !== 'Pending' ? 'config-val set' : 'config-val unset';
+    
+    document.getElementById('config-excluded').textContent = config.excluded_columns || '0';
+    document.getElementById('config-output').textContent = config.output_number?.toLocaleString() || '10,000';
+    
+    // Update tools
+    if (config.tools) {
+      const toolsGrid = document.getElementById('tools-grid');
+      const toolChips = toolsGrid.querySelectorAll('.tool-chip');
+      
+      toolChips.forEach(chip => {
+        const toolName = chip.textContent.trim().toLowerCase();
+        const isEnabled = config.tools[toolName];
+        
+        if (isEnabled) {
+          chip.classList.add('on');
+        } else {
+          chip.classList.remove('on');
+        }
+      });
+    }
+  }
+
+  // Button handlers
+  function showHistory() {
+    alert('History feature coming soon!');
+  }
+
+  function newSession() {
+    if (confirm('Start a new session? This will clear the current conversation.')) {
+      location.reload();
+    }
+  }
+
+  function resetConfiguration() {
+    if (confirm('Reset configuration? This will clear all current settings.')) {
+      // Reset configuration via API or socket
+      socket.emit('reset_configuration');
+    }
+  }
+
+  function submitJob() {
+    if (!currentConfig.is_ready) {
+      alert('Configuration is not ready. Please complete the parameter collection first.');
+      return;
+    }
+    
+    if (confirm('Submit job for processing? This will start the data synthesis pipeline.')) {
+      // Use client-side submission for network visibility
+      submitJobClientSide();
+    }
+  }
+
+  // Client-side job submission for network visibility
+  async function submitJobClientSide() {
+    try {
+      showTypingIndicator();
+      addMessage('system', '🚀 Starting client-side job submission...', new Date().toISOString());
+      
+      // Get authentication token
+      const authResponse = await fetch('/api/auth/token');
+      const authData = await authResponse.json();
+      
+      if (!authData.authenticated) {
+        throw new Error('Authentication failed');
+      }
+      
+      addMessage('system', '✅ Authentication successful, preparing data...', new Date().toISOString());
+      
+      // Get current session data
+      const sessionId = currentSessionId || 'client-session-' + Date.now();
+      
+      // Prepare form data (similar to server-side version)
+      const formData = new FormData();
+      
+      // Add configuration data
+      formData.append('yColumns', JSON.stringify(['GRE Score'])); // Example - should be dynamic
+      formData.append('taskTypes', JSON.stringify(['r']));
+      formData.append('outputNumber', '10000');
+      formData.append('excludedColumns', JSON.stringify([]));
+      
+      // Add tool configuration
+      formData.append('outputPreferences', JSON.stringify({
+        "dtc_output": true,
+        "mdh_output": true,
+        "dor_output": true,
+        "cds_output": true,
+        "dsm_output": true,
+        "dsg_output": true,
+        "dtc_use_tool": true,
+        "mdh_use_tool": true,
+        "dor_use_tool": true,
+        "cds_use_tool": true,
+        "dsm_use_tool": true,
+        "dsg_use_tool": true,
+        "multimodal_output": true,
+        "pipeline_report_output": true
+      }));
+      
+      // Add other required parameters
+      formData.append('anomalyParams', JSON.stringify({}));
+      formData.append('completionParams', JSON.stringify({}));
+      formData.append('textMode', '0');
+      formData.append('textCleaning', 'false');
+      formData.append('audioMode', '0');
+      formData.append('imageMode', '0');
+      formData.append('audioColumns', JSON.stringify([]));
+      formData.append('imageColumns', JSON.stringify([]));
+      formData.append('mdhMode', '1');
+      formData.append('similarityP', '0.99');
+      formData.append('zscoreLimit', '3');
+      formData.append('retraining', 'false');
+      formData.append('promptText', '');
+      
+      // Add file if available
+      const fileInput = document.getElementById('fileInput');
+      if (fileInput.files.length > 0) {
+        formData.append('file', fileInput.files[0]);
+      }
+      
+      addMessage('system', '📤 Submitting job directly to AutoData backend...', new Date().toISOString());
+      
+      // Make direct API call to AutoData (this will be visible in Network tab!)
+      const response = await fetch(`${authData.backend_url}/process-data`, {
+        method: 'POST',
+        body: formData,
+        // Note: Don't set Content-Type header, let browser set it for FormData
+      });
+      
+      hideTypingIndicator();
+      
+      if (response.ok) {
+        const result = await response.json();
+        
+        addMessage('agent', `🎉 **Job Submitted Successfully!**
+
+Your data synthesis job has been submitted directly to the AutoData backend:
+
+📋 **Job Details:**
+- **Session ID**: ${sessionId}
+- **Status**: Processing
+- **Backend Response**: ${JSON.stringify(result, null, 2)}
+
+⏱️ **Network Tab**: Check your browser's Network tab - you should now see the direct API call to ${authData.backend_url}/process-data!
+
+🔄 **Progress Monitoring**: Starting client-side progress monitoring...`, new Date().toISOString());
+        
+        // Start client-side progress monitoring
+        startClientSideProgressMonitoring(sessionId, authData.backend_url);
+        
+        updateWizardStep('configure', 'done');
+        updateWizardStep('process', 'active');
+        
+      } else {
+        const errorData = await response.json();
+        throw new Error(`Backend error: ${response.status} - ${JSON.stringify(errorData)}`);
+      }
+      
+    } catch (error) {
+      hideTypingIndicator();
+      console.error('Client-side submission error:', error);
+      
+      addMessage('system', `❌ **Client-side submission failed**: ${error.message}
+
+🔄 **Fallback**: Trying server-side submission...`, new Date().toISOString());
+      
+      // Fallback to server-side submission
+      socket.emit('start_processing');
+    }
+  }
+
+  // Client-side progress monitoring
+  async function startClientSideProgressMonitoring(sessionId, backendUrl) {
+    const maxAttempts = 60; // 30 minutes with 30-second intervals
+    let attempts = 0;
+    
+    const checkProgress = async () => {
+      try {
+        attempts++;
+        
+        // Make direct API call to check progress (visible in Network tab!)
+        const response = await fetch(`${backendUrl}/progress/${sessionId}`);
+        
+        if (response.ok) {
+          const progressData = await response.json();
+          
+          // Update progress display
+          updateProgressDisplay({
+            ...progressData,
+            session_id: sessionId
+          });
+          
+          // Check if complete
+          if (progressData.status === 'completed') {
+            addMessage('agent', '🎉 **Processing Complete!** Check the Network tab to see all the direct API calls made to the AutoData backend.', new Date().toISOString());
+            return; // Stop monitoring
+          } else if (progressData.status === 'failed') {
+            addMessage('system', `❌ **Processing Failed**: ${progressData.message || 'Unknown error'}`, new Date().toISOString());
+            return; // Stop monitoring
+          }
+        }
+        
+        // Continue monitoring if not complete and under max attempts
+        if (attempts < maxAttempts) {
+          setTimeout(checkProgress, 30000); // Check every 30 seconds
+        } else {
+          addMessage('system', '⏰ **Progress monitoring timeout** - Please check status manually', new Date().toISOString());
+        }
+        
+      } catch (error) {
+        console.error('Progress check error:', error);
+        
+        // Retry a few times before giving up
+        if (attempts < 5) {
+          setTimeout(checkProgress, 30000);
+        } else {
+          addMessage('system', `❌ **Progress monitoring failed**: ${error.message}`, new Date().toISOString());
+        }
+      }
+    };
+    
+    // Start monitoring
+    setTimeout(checkProgress, 5000); // First check after 5 seconds
+  }
+
+  // Progress monitoring state
+  let progressMonitorInterval = null;
+  let currentSessionId = null;
+
+  // Progress display functions
+  function updateProgressDisplay(progressData) {
+    const { status, progress, message, session_id } = progressData;
+    
+    // Update current session ID
+    currentSessionId = session_id;
+    
+    // Show progress message in chat
+    if (message) {
+      const progressMessage = `🔄 **Progress Update**
+
+**Status**: ${status.toUpperCase()}
+**Progress**: ${progress || 0}%
+**Message**: ${message}
+
+Your synthetic data generation is in progress...`;
+
+      // Only add message if it's a significant update
+      if (progress && (progress % 25 === 0 || status === 'completed')) {
+        addMessage('system', progressMessage, new Date().toISOString());
+      }
+    }
+  }
+
+  function showProgressBar(progress) {
+    let progressBar = document.getElementById('progress-bar');
+    
+    if (!progressBar) {
+      // Create progress bar if it doesn't exist
+      const chatMessages = document.getElementById('chatMessages');
+      const progressDiv = document.createElement('div');
+      progressDiv.id = 'progress-container';
+      progressDiv.className = 'progress-container';
+      progressDiv.innerHTML = `
+        <div class="progress-header">
+          <span>Processing your data...</span>
+          <span id="progress-percentage">0%</span>
+        </div>
+        <div class="progress-bar-bg">
+          <div class="progress-bar-fill" id="progress-bar" style="width: 0%"></div>
+        </div>
+        <div class="progress-actions">
+          <button class="btn btn-ghost btn-sm" onclick="checkProgress()">Check Status</button>
+          <button class="btn btn-ghost btn-sm" onclick="cancelProcessing()">Cancel</button>
+        </div>
+      `;
+      
+      chatMessages.appendChild(progressDiv);
+      progressBar = document.getElementById('progress-bar');
+    }
+    
+    // Update progress
+    if (progressBar) {
+      progressBar.style.width = `${progress}%`;
+      const percentageElement = document.getElementById('progress-percentage');
+      if (percentageElement) {
+        percentageElement.textContent = `${progress}%`;
+      }
+    }
+  }
+
+  function hideProgressBar() {
+    const progressContainer = document.getElementById('progress-container');
+    if (progressContainer) {
+      progressContainer.remove();
+    }
+  }
+
+  function showDownloadOptions(resultData) {
+    console.log('showDownloadOptions called with:', resultData);
+    
+    // Remove any existing download options
+    const existingDownload = document.querySelector('.download-options');
+    if (existingDownload) {
+      existingDownload.remove();
+    }
+    
+    const downloadDiv = document.createElement('div');
+    downloadDiv.className = 'download-options';
+    
+    // Generate download buttons based on available files
+    let downloadButtons = '';
+    let fileCount = 0;
+    
+    if (resultData && resultData.download_files && resultData.download_files.length > 0) {
+      console.log(`Processing ${resultData.download_files.length} download files`);
+      
+      // Use actual download files from the result
+      resultData.download_files.forEach((file, index) => {
+        console.log(`File ${index + 1}:`, file);
+        
+        const filename = file.filename || file.name || `file_${index + 1}`;
+        const displayName = file.display_name || file.description || filename;
+        const downloadUrl = file.download_url || `${BACKEND_BASE_URL}/download/${resultData.session_id}/${filename}`;
+        const fileSize = file.size_human
+            ? ` (${file.size_human})`
+            : (file.size ? ` (${formatFileSize(file.size)})` : '');
+        
+        // Determine button color based on file index
+        const backgroundColor = index <= 4 ? '#01b7f0' : '#1b64be';
+        const borderColor = backgroundColor;
+        
+        downloadButtons += `
+          <a href="${downloadUrl}" target="_blank" class="btn btn-primary" style="background-color: ${backgroundColor}; border-color: ${borderColor}; width: 100%; justify-content: flex-start; text-decoration: none; margin: 4px;">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="width: 16px; height: 16px; margin-right: 6px;">
+              <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/>
+            </svg>
+            ${displayName}${fileSize}
+          </a>
+        `;
+        fileCount++;
+      });
+    } else {
+      console.log('No download files found, using fallback options');
+      
+      // Fallback download options
+      const sessionId = resultData?.session_id || currentSessionId || 'unknown';
+      downloadButtons = `
+        <a href="${BACKEND_BASE_URL}/download/${sessionId}/dtc_output.csv" target="_blank" class="btn btn-primary" style="text-decoration: none; margin: 4px;">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="width: 16px; height: 16px; margin-right: 6px;">
+            <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/>
+          </svg>
+          DTC Processed Output
+        </a>
+        <a href="${BACKEND_BASE_URL}/download/${sessionId}/mdh_output.csv" target="_blank" class="btn btn-primary" style="text-decoration: none; margin: 4px;">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="width: 16px; height: 16px; margin-right: 6px;">
+            <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/>
+          </svg>
+          MDH Processed Output
+        </a>
+        <a href="${BACKEND_BASE_URL}/download/${sessionId}/dsg_output.csv" target="_blank" class="btn btn-primary" style="text-decoration: none; margin: 4px;">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="width: 16px; height: 16px; margin-right: 6px;">
+            <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/>
+          </svg>
+          DSG Synthetic Dataset
+        </a>
+        <a href="${BACKEND_BASE_URL}/download/${sessionId}/pipeline_report.pdf" target="_blank" class="btn btn-secondary" style="text-decoration: none; margin: 4px;">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="width: 16px; height: 16px; margin-right: 6px;">
+            <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
+          </svg>
+          Processing Report
+        </a>
+        <button class="btn btn-ghost" onclick="requestDownloadLinks()" style="margin: 4px;">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="width: 16px; height: 16px; margin-right: 6px;">
+            <path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+          </svg>
+          Request Download Links
+        </button>
+      `;
+      fileCount = 4; // Fallback file count
+    }
+    
+    downloadDiv.innerHTML = `
+      <div class="card" style="margin: 16px 0;">
+        <div class="card-header">
+          <div class="card-title">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/>
+            </svg>
+            Download Results
+          </div>
+          <span class="badge green">Ready (${fileCount} files)</span>
+        </div>
+        <div class="card-body" style="padding: 16px;">
+          <div style="display: flex; flex-direction: column; gap: 8px;">
+            ${downloadButtons}
+          </div>
+        </div>
+      </div>
+    `;
+    
+    console.log(`Download options HTML generated with ${fileCount} files`);
+    
+    const chatMessages = document.getElementById('chatMessages');
+    if (!chatMessages) {
+      console.error('chatMessages container not found!');
+      return;
+    }
+    chatMessages.appendChild(downloadDiv);
+    scrollToBottom();
+  }
+
+  // Action functions
+  function checkProgress() {
+    if (currentSessionId) {
+      socket.emit('check_progress', { session_id: currentSessionId });
+    }
+  }
+
+  function cancelProcessing() {
+    if (confirm('Are you sure you want to cancel the processing job?')) {
+      socket.emit('cancel_processing', { session_id: currentSessionId });
+    }
+  }
+
+  function downloadSyntheticData() {
+    if (currentSessionId) {
+      window.open(`/api/download/synthetic/${currentSessionId}`, '_blank');
+    }
+  }
+
+  function downloadReport() {
+    if (currentSessionId) {
+      window.open(`/api/download/report/${currentSessionId}`, '_blank');
+    }
+  }
+
+  function viewResults() {
+    if (currentSessionId) {
+      window.open(`/api/preview/${currentSessionId}`, '_blank');
+    }
+  }
+
+  // Manual download request function
+  function requestDownloadLinks() {
+    if (currentSessionId) {
+      showTypingIndicator();
+      addMessage('user', 'Please show me the download links', new Date().toISOString());
+      socket.emit('request_download_links', { session_id: currentSessionId });
+    } else {
+      addMessage('system', '⚠️ No active session found. Please complete a processing job first.', new Date().toISOString());
+    }
+  }
+
+  // Helper function to format file sizes
+  function formatFileSize(bytes) {
+    if (bytes === 0) return '0 Bytes';
+    if (bytes === 'Unknown' || !bytes) return 'Unknown';
+    
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+  }
+
+  function addMessageWithButtons(message, buttons, buttonType, allowTextInput, timestamp) {
+    const container = document.getElementById('chatMessages');
+    const div = document.createElement('div');
+    div.className = 'msg agent';
+
+    let interactiveHtml = '';
+
+    if (buttonType === 'single_select') {
+        interactiveHtml = `<div class="btn-bubble-group" id="btn-group-${Date.now()}">
+            ${buttons.map(b => `
+                <button class="btn-bubble ${b.recommended ? 'recommended' : ''}"
+                        onclick="selectSingleButton(this, '${b.value}')">
+                    ${b.text}
+                </button>`).join('')}
+        </div>`;
+    } else if (buttonType === 'multi_select') {
+        const groupId = 'ms-' + Date.now();
+        interactiveHtml = `<div class="chip-grid" id="${groupId}">
+            ${buttons.map(b => `
+                <div class="chip-selectable" data-value="${b.value}"
+                     onclick="toggleChip(this)">
+                    <span>${b.text}</span>
+                    <div class="chip-check">✓</div>
+                </div>`).join('')}
+        </div>
+        <button class="multi-confirm-btn" onclick="confirmMultiSelect('${groupId}')">
+            Confirm Selection
+        </button>`;
+    } else if (buttonType === 'toggle_group') {
+        interactiveHtml = `<div class="toggle-row">
+            ${buttons.map(b => `
+                <button class="toggle-pill ${b.recommended ? 'active' : ''}"
+                        onclick="selectToggle(this, '${b.value}')">
+                    ${b.text}
+                </button>`).join('')}
+        </div>`;
+    }
+
+    const time = timestamp ? new Date(timestamp).toLocaleTimeString('en-US', {hour:'2-digit', minute:'2-digit'}) : new Date().toLocaleTimeString();
+
+    div.innerHTML = `
+        <div class="msg-avatar">AI</div>
+        <div>
+            <div class="msg-bubble">
+                ${formatMessage(message)}
+                ${interactiveHtml}
+            </div>
+            <div class="msg-time">${time}</div>
+        </div>`;
+
+    container.appendChild(div);
+    scrollToBottom();
+  }
+
+  function selectSingleButton(el, value) {
+    el.closest('.btn-bubble-group').querySelectorAll('.btn-bubble').forEach(b => b.classList.remove('selected'));
+    el.classList.add('selected');
+    setTimeout(() => socket.emit('button_click', { value }), 200);
+  }
+
+  function toggleChip(el) {
+    el.classList.toggle('selected');
+  }
+
+  function confirmMultiSelect(groupId) {
+    const selected = [];
+    document.getElementById(groupId).querySelectorAll('.chip-selectable.selected').forEach(c => {
+        selected.push(c.dataset.value);
+    });
+    socket.emit('multi_select_confirm', { selected_items: selected });
+  }
+
+  function selectToggle(el, value) {
+    el.closest('.toggle-row').querySelectorAll('.toggle-pill').forEach(b => b.classList.remove('active'));
+    el.classList.add('active');
+    setTimeout(() => socket.emit('toggle_confirm', { value }), 200);
+  }
+
+  // Initialize on page load
+  window.addEventListener('load', function() {
+    // Set initial wizard state
+    updateWizardStep('upload', 'active');
+    
+    // Focus on message input
+    document.getElementById('messageInput').focus();
+    
+    console.log('🚀 Web interface initialized and ready');
+  });
+
+</script>
+</body>

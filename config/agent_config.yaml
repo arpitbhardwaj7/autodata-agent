@@ -1,0 +1,95 @@
+# AI Data Synthesis Agent Configuration
+
+# Claude AI Settings
+claude:
+  model: "claude-sonnet-4-20250514"
+  max_tokens: 4096
+  temperature: 0.7
+  timeout_seconds: 30
+
+# Agent Behavior
+agent:
+  log_level: "INFO"
+  max_retries: 3
+  timeout_seconds: 300
+  conversation_history_limit: 10
+
+# Phase Configuration
+phases:
+  discovery:
+    enable_dataset_analysis: true
+    enable_quality_assessment: true
+    enable_media_detection: true
+    
+  configuration:
+    enable_readiness_judge: true
+    enable_llm_validation: true
+    require_target_columns: true
+    
+  monitoring:
+    heartbeat_interval: 20
+    progress_update_interval: 20
+    enable_queue_position: true
+    
+  results:
+    enable_quality_metrics: true
+    enable_next_steps: true
+    enable_retraining_offers: true
+
+# Validation Rules
+validation:
+  required_parameters:
+    - target_columns
+    - task_types
+    
+  recommended_parameters:
+    - output_size
+    - text_mode
+    - excluded_columns
+    
+  data_quality_thresholds:
+    min_rows: 10
+    max_null_ratio: 0.8
+    min_features: 1
+
+# User Experience
+user_experience:
+  beginner:
+    detailed_explanations: true
+    technical_jargon: false
+    step_by_step_guidance: true
+    
+  intermediate:
+    detailed_explanations: true
+    technical_jargon: true
+    step_by_step_guidance: false
+    
+  advanced:
+    detailed_explanations: false
+    technical_jargon: true
+    step_by_step_guidance: false
+
+# Backend Integration
+backend:
+  base_url: "http://localhost:5000"
+  timeout: 30
+  retry_attempts: 3
+  endpoints:
+    validate_csv: "/validate-csv"
+    process_data: "/process-data"
+    progress: "/progress/{session_id}"
+    heartbeat: "/heartbeat/{session_id}"
+    result: "/result/{session_id}"
+    cancel: "/cancel/{session_id}"
+
+# Output Configuration
+output:
+  default_preferences:
+    dtc_output: true
+    mdh_output: true
+    cds_output: true
+    dsm_output: true
+    dsg_output: true
+    pipeline_report: true
+    
+  file_retention_days: 30
