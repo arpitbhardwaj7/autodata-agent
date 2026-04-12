@@ -1,259 +1,109 @@
-# AI Data Synthesis Agent
+# AutoData-Agent
 
-A conversational AI agent powered by Claude 3.5 Sonnet that guides users through a comprehensive 4-phase data synthesis workflow, integrating seamlessly with the existing Datatoolpacks backend.
+A conversational AI agent that guides users through a 4-phase data synthesis workflow, powered by Claude and backed by the Datatoolpack processing service. Available as both a CLI and a real-time web chat interface.
 
-## 🌟 Features
+## Quick Start
 
-### 🤖 **Claude 3.5 Sonnet Integration**
-- Natural language conversations throughout the entire workflow
-- Context-aware responses based on user experience level
-- Intelligent recommendations and guidance
-
-### 📊 **4-Phase Workflow**
-
-**Phase 1: Dataset Upload & Discovery**
-- Intelligent dataset analysis and summarization
-- Data quality assessment with actionable insights
-- Media file detection and upload guidance
-- Target column recommendations
-
-**Phase 2: Configuration Collection with Readiness Judge**
-- Conversational parameter collection
-- Smart defaults based on data characteristics
-- Comprehensive validation (required, recommended, optional)
-- LLM-powered semantic validation
-
-**Phase 3: Job Submission & Monitoring**
-- Real-time progress updates with natural language explanations
-- Queue position tracking and time estimates
-- Error handling with clear recovery guidance
-- Heartbeat monitoring and auto-cancellation prevention
-
-**Phase 4: Result Download & Management**
-- Intelligent result interpretation and explanation
-- Quality assessment and improvement suggestions
-- Retraining and inference workflow support
-- Next steps guidance
-
-### 🧠 **Advanced Capabilities**
-- **Readiness Judge**: Multi-layer validation system ensuring configuration completeness
-- **Context Management**: Maintains conversation history and user preferences
-- **Response Parsing**: Structured extraction of insights from LLM responses
-- **Error Recovery**: Graceful handling of failures with user-friendly explanations
-
-## 🏗️ Architecture
-
-```
-Data-Synthesis-AI-Agent/
-├── agent/                          # 🤖 AI Agent Core
-│   ├── main.py                     # Agent entry point
-│   ├── core/                       # Core components
-│   │   ├── readiness_judge.py      # Configuration validation
-│   │   ├── conversation_manager.py # Conversation flow
-│   │   └── parameter_collector.py  # Parameter collection
-│   ├── llm/                        # LLM Integration
-│   │   ├── claude_client.py        # Claude API client
-│   │   ├── prompt_manager.py       # Prompt templates
-│   │   ├── conversation_context.py # Context management
-│   │   └── response_parser.py      # Response parsing
-│   ├── prompts/                    # Prompt templates
-│   │   ├── system_prompts.py       # System prompts
-│   │   ├── discovery_prompts.py    # Phase 1 prompts
-│   │   ├── configuration_prompts.py # Phase 2 prompts
-│   │   ├── monitoring_prompts.py   # Phase 3 prompts
-│   │   └── results_prompts.py      # Phase 4 prompts
-│   └── phases/                     # Phase implementations
-├── models/                         # Data models
-├── interfaces/                     # User interfaces
-└── tests/                         # Test suite
-```
-
-## 🚀 Quick Start
-
-### Prerequisites
-
-1. **Python 3.8+**
-2. **Claude API Key** from Anthropic
-3. **Dependencies** (see requirements.txt)
-
-### Installation
-
-1. **Clone the repository:**
-```bash
-git clone <repository-url>
-cd Data-Synthesis-AI-Agent
-```
-
-2. **Install dependencies:**
 ```bash
 pip install -r requirements.txt
+cp .env.example .env   # fill in required values
 ```
 
-3. **Set up environment variables:**
-```bash
-export ANTHROPIC_API_KEY=your_claude_api_key_here
-export BACKEND_BASE_URL=http://localhost:5000  # Your Datatoolpacks backend
-```
-
-4. **Run the agent:**
+**CLI:**
 ```bash
 python scripts/run_agent.py
 ```
 
-### Interactive Demo
+**Web interface** (http://localhost:5001):
+```bash
+python interfaces/web/run_web.py
+```
+
+## Environment Variables
+
+| Variable | Required | Description |
+|---|---|---|
+| `ANTHROPIC_API_KEY` | Yes | Claude API key |
+| `BACKEND_BASE_URL` | Yes | Datatoolpack backend base URL |
+| `AUTODATA_ACCESS_CODE` | Yes | Backend access code |
+| `CLAUDE_MODEL` | No | Defaults to `claude-sonnet-4-20250514` |
+| `CLAUDE_MAX_TOKENS` | No | Defaults to `4096` |
+| `CLAUDE_TEMPERATURE` | No | Defaults to `0.7` |
+| `WEB_HOST` | No | Defaults to `0.0.0.0` |
+| `WEB_PORT` | No | Defaults to `5001` |
+
+## Workflow
+
+The agent runs a 4-phase state machine. Transitions happen automatically when conditions are met, or can be triggered with user commands like "ready" or "validate".
+
+### Phase 1 — Discovery
+Upload a CSV dataset. The agent analyzes structure and data quality using Claude's tool-use API (guaranteed structured output), then recommends target columns and potential issues.
+
+### Phase 2 — Configuration
+A guided 13-step conversational flow collects processing parameters one question at a time:
+
+1. **Preset profile** — quick-start presets (e.g., `classification_quickstart`, `regression_balanced`) that pre-fill tool and anomaly settings
+2. **Target column(s)** — multi-select; loops task-type selection per column for multi-target jobs
+3. **Output number** — synthetic row count
+4. **Excluded columns**
+5. **Media files** — conditional; shown only if image/audio columns detected
+6. **MDH mode**
+7. **Anomaly detection** — 14 operations across 3 groups: basic (currency, datetime, whitespace, etc.), additional (textual numeric, ordinal, spelling, etc.), advanced (phone extraction, email domain, special characters, etc.)
+8. **Tool selector** — tool + output file format
+9. **Advanced params**
+10. **Instructions** — free-text prompt field
+11. **Review + Validation** — 4-layer readiness check (required params → data consistency → recommended params → LLM semantic review)
+
+The right-side panel updates in real time via `configuration_updated` events; the frontend "Ready" button activates when `is_ready: true`.
+
+### Phase 3 — Monitoring
+The web layer detects the transition to MONITORING and submits the job to the backend. Progress is polled and streamed to the client. A `_processing_triggered` flag prevents duplicate submissions.
+
+### Phase 4 — Results
+Retrieves results, interprets quality metrics, and guides next steps (retraining, inference workflows, download links).
+
+## Web Interface
+
+The web UI (`interfaces/web/app.py`) uses Flask + Flask-SocketIO. Agent responses stream token-by-token via WebSocket. Configuration-flow responses that include UI buttons are sent as a single event instead of streaming.
+
+**Key WebSocket events:**
+
+| Direction | Event | Purpose |
+|---|---|---|
+| → server | `user_message` | Chat message |
+| → server | `button_click`, `multi_select_confirm`, `toggle_confirm` | Config UI interactions |
+| → server | `load_dataset`, `start_processing`, `cancel_processing` | Workflow controls |
+| → client | `agent_message_chunk` / `agent_message_done` | Streaming response |
+| → client | `agent_message_with_buttons` | Config step with UI buttons |
+| → client | `configuration_updated` | Right-panel sync after every message |
+| → client | `progress_update`, `processing_complete` | Phase 3 status |
+| → client | `download_links_available` | Phase 4 result links |
+
+## Backend API
+
+All job management calls go to `BACKEND_BASE_URL`:
+
+```
+POST /validate-csv          — dataset validation
+POST /process-data          — job submission
+GET  /progress/{session_id} — status polling
+POST /heartbeat/{session_id}— keep-alive
+GET  /result/{session_id}   — result retrieval
+POST /cancel/{session_id}   — cancellation
+```
+
+Parameter names are converted at submission time: `yColumns → y_column`, `taskTypes → task_types`, `outputNumber → output_number`.
+
+## User Experience Levels
+
+The agent adapts its communication style via `ExperienceLevel` on `UserContext`:
+- **Beginner** — plain language, detailed explanations
+- **Intermediate** — moderate technical depth
+- **Advanced** — concise, technical
+
+## Testing
 
 ```bash
-# Start the agent
-python scripts/run_agent.py
-
-# Try these commands:
-help                    # Show available commands
-demo dataset           # Analyze a demo dataset
-demo config            # Validate a demo configuration
+python -m pytest interfaces/web/test_web.py -v
+python interfaces/web/verify_setup.py   # environment sanity check
 ```
-
-## 💬 Usage Examples
-
-### Dataset Discovery
-```
-You: I have a sales dataset with customer information
-Agent: Exciting! I'd love to help you analyze your sales data. Can you tell me more about what columns you have and what business questions you're trying to answer?
-
-You: I want to predict customer lifetime value
-Agent: Perfect! Customer lifetime value prediction is a powerful use case. Based on typical sales datasets, I'd recommend looking at columns like purchase_amount, customer_age, purchase_frequency, and customer_segment as potential features...
-```
-
-### Configuration Guidance
-```
-You: What should I set for the output size?
-Agent: Great question! For your dataset with 5,000 rows, I'd recommend starting with 10,000 synthetic samples. This gives you 2x your original data size, which is often optimal for:
-- Training more robust models
-- Having enough data for train/validation/test splits
-- Maintaining statistical diversity
-Would you like me to explain how output size affects quality?
-```
-
-### Readiness Validation
-```
-You: Am I ready to process?
-Agent: Let me check your configuration...
-
-✅ Required Parameters:
-- Target columns: customer_lifetime_value ✓
-- Task type: regression ✓
-
-⚠️ Recommendations:
-- Consider enabling TF-IDF for your product_description column
-- Your output size (50,000) is quite large - consider 10,000 for better quality
-
-Overall: Ready to process with minor optimizations suggested!
-```
-
-## 🔧 Configuration
-
-### Environment Variables
-
-```bash
-# Claude AI Configuration
-ANTHROPIC_API_KEY=your_api_key_here
-CLAUDE_MODEL=claude-3-5-sonnet-20241022
-CLAUDE_MAX_TOKENS=4096
-CLAUDE_TEMPERATURE=0.7
-
-# Agent Configuration
-AGENT_LOG_LEVEL=INFO
-AGENT_TIMEOUT_SECONDS=300
-AGENT_MAX_RETRIES=3
-
-# Backend Integration
-BACKEND_BASE_URL=http://localhost:5000
-BACKEND_TIMEOUT=30
-```
-
-### User Experience Levels
-
-The agent adapts its communication style based on user experience:
-
-- **Beginner**: Detailed explanations, avoids technical jargon
-- **Intermediate**: Moderate detail with some technical terms
-- **Advanced**: Efficient communication with technical language
-
-## 🧪 Testing
-
-```bash
-# Run all tests
-python -m pytest tests/
-
-# Run specific test categories
-python -m pytest tests/test_agent/
-python -m pytest tests/test_integrations/
-
-# Run with coverage
-python -m pytest --cov=agent tests/
-```
-
-## 🔌 Backend Integration
-
-The agent integrates with your existing Datatoolpacks backend through these endpoints:
-
-- `POST /validate-csv` - Dataset validation and analysis
-- `POST /process-data` - Job submission with idempotency
-- `GET /progress/<session_id>` - Progress monitoring
-- `POST /heartbeat/<session_id>` - Keep-alive mechanism
-- `GET /result/<session_id>` - Result retrieval
-- `POST /cancel/<session_id>` - Job cancellation
-
-## 📈 Advanced Features
-
-### Readiness Judge
-
-Multi-layer validation system:
-1. **Required Parameters**: Blocks submission if missing
-2. **Data Consistency**: Validates logical constraints
-3. **Recommended Parameters**: Warns about suboptimal settings
-4. **LLM Semantic Analysis**: AI-powered configuration review
-
-### Context Management
-
-- Maintains conversation history across phases
-- Preserves user preferences and experience level
-- Tracks dataset information and processing state
-- Supports conversation export/import for persistence
-
-### Intelligent Prompting
-
-- Phase-specific system prompts
-- Dynamic prompt generation based on data characteristics
-- User experience level adaptation
-- Context-aware response generation
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
-
-## 📄 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## 🙏 Acknowledgments
-
-- **Anthropic** for Claude 3.5 Sonnet
-- **Datatoolpacks** backend integration
-- **Pydantic** for data validation
-- **AsyncIO** for concurrent processing
-
-## 📞 Support
-
-For questions, issues, or feature requests:
-
-1. Check the [Issues](../../issues) page
-2. Review the [Documentation](docs/)
-3. Contact the development team
-
----
-
-**Built with ❤️ for intelligent data synthesis workflows**
