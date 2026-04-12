@@ -1476,11 +1476,21 @@ def handle_user_message(data):
             pending = processing_sessions[session_id].pop('pending_exclusions', None)
             if pending is not None and agent_data['agent'].conversation_manager.configuration_flow:
                 agent_data['agent'].conversation_manager.configuration_flow.progress_data['pending_exclusions'] = pending
-        
+
+        # Streaming setup: capture socket room before entering the async loop
+        sid = request.sid
+        chunks_emitted: list = []
+
+        def _on_stream_chunk(chunk: str):
+            chunks_emitted.append(chunk)
+            socketio.emit('agent_message_chunk', {'chunk': chunk}, room=sid)
+
         response = loop.run_until_complete(
-            agent_data['agent'].conversation_manager.handle_user_input(message)
+            agent_data['agent'].conversation_manager.handle_user_input(
+                message, stream_callback=_on_stream_chunk
+            )
         )
-        
+
         # === AFTER AGENT PROCESSING DEBUG ===
         logger.info("=== AFTER AGENT PROCESSING DEBUG ===")
         if hasattr(agent_data['agent'], 'conversation_manager'):
@@ -1491,8 +1501,8 @@ def handle_user_message(data):
                 logger.info(f"ConfigFlow collected_params: {cm.configuration_flow.get_collected_parameters()}")
                 logger.info(f"ConfigFlow current_state: {cm.configuration_flow.current_state.value if cm.configuration_flow.current_state else 'None'}")
         logger.info("=====================================")
-        
-        # Check if response is a dict for button support
+
+        # Emit response: dict → buttons, streamed text → done signal, fallback → full message
         if isinstance(response, dict):
             emit('agent_message_with_buttons', {
                 'message': response.get('message', ''),
@@ -1501,7 +1511,11 @@ def handle_user_message(data):
                 'allow_text_input': response.get('allow_text_input', True),
                 'timestamp': datetime.now().isoformat()
             })
+        elif chunks_emitted:
+            # Chunks were streamed token-by-token; signal the client that the message is complete
+            socketio.emit('agent_message_done', {'timestamp': datetime.now().isoformat()}, room=sid)
         elif response and response.strip():
+            # Non-Claude hard-coded response (e.g. "please upload a dataset first")
             emit('agent_message', {
                 'message': response,
                 'timestamp': datetime.now().isoformat()

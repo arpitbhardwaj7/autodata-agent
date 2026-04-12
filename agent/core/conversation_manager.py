@@ -114,40 +114,59 @@ class ConversationManager:
         self.context.add_assistant_message(welcome_message)
         return welcome_message
     
-    async def handle_user_input(self, user_input: str, metadata: Optional[Dict[str, Any]] = None) -> str:
+    async def handle_user_input(
+        self,
+        user_input: str,
+        metadata: Optional[Dict[str, Any]] = None,
+        stream_callback=None,
+    ) -> str:
         """
         Process user input and generate appropriate response based on CURRENT PHASE.
-        
+
         Args:
             user_input: User's message
             metadata: Optional metadata about the input
-            
+            stream_callback: Optional callable(str) invoked for each streamed token.
+                             Only fires for Claude-generated text responses; dict
+                             responses (buttons) are never streamed.
+
         Returns:
-            Agent's response
+            Agent's response (full assembled text, or dict for button responses)
         """
         # Add user message to context
         self.context.add_user_message(user_input, metadata)
         
-        # STRICT phase-based routing
-        if self.current_phase == AgentPhase.DISCOVERY:
-            response = await self._handle_discovery_phase(user_input, metadata)
-        elif self.current_phase == AgentPhase.CONFIGURATION:
-            response = await self._handle_configuration_phase(user_input, metadata)
-        elif self.current_phase == AgentPhase.MONITORING:
-            response = await self._handle_monitoring_phase(user_input, metadata)
-        elif self.current_phase == AgentPhase.RESULTS:
-            response = await self._handle_results_phase(user_input, metadata)
-        else:
-            response = "❌ Invalid phase state. Please restart the agent."
-        
+        # Install stream callback on the Claude client for the duration of this call.
+        # ConfigurationFlow responses (dicts with buttons) don't go through generate_response,
+        # so the callback is a no-op for those paths.
+        self.claude_client._stream_callback = stream_callback
+
+        try:
+            # STRICT phase-based routing
+            if self.current_phase == AgentPhase.DISCOVERY:
+                response = await self._handle_discovery_phase(user_input, metadata)
+            elif self.current_phase == AgentPhase.CONFIGURATION:
+                response = await self._handle_configuration_phase(user_input, metadata)
+            elif self.current_phase == AgentPhase.MONITORING:
+                response = await self._handle_monitoring_phase(user_input, metadata)
+            elif self.current_phase == AgentPhase.RESULTS:
+                response = await self._handle_results_phase(user_input, metadata)
+            else:
+                response = "❌ Invalid phase state. Please restart the agent."
+        finally:
+            self.claude_client._stream_callback = None
+
         # Check for automatic phase transition after handling input
         transition_message = await self.check_and_transition_phase()
         if transition_message:
-            response += f"\n\n{transition_message}"
-        
-        # Add response to context
-        self.context.add_assistant_message(response)
-        
+            if isinstance(response, str):
+                response += f"\n\n{transition_message}"
+            # dict (button) responses are not extended; transition fires on the next turn
+
+        # Add response to context (str only; dicts don't go into message history)
+        if isinstance(response, str):
+            self.context.add_assistant_message(response)
+
         return response
     
     async def set_dataset(self, dataset: Dataset) -> str:

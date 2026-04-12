@@ -330,28 +330,40 @@ class ReadinessJudge:
         result: ValidationResult,
         user_context: Optional[Dict[str, Any]] = None
     ):
-        """Use LLM for semantic validation and recommendations."""
+        """Use Claude tool use for semantic validation — returns structured insights directly."""
         try:
-            # Build validation prompt
             validation_prompt = self._build_validation_prompt(config, dataset, user_context)
-            
-            # Get LLM analysis
             system_prompt = self.prompt_manager.get_system_prompt('validation', user_context)
-            response = await self.claude_client.generate_response(
+
+            tool_result = await self.claude_client.call_with_tool(
                 validation_prompt,
-                system_prompt=system_prompt
+                tool_name="validation_insights",
+                tool_description=(
+                    "Provide structured validation insights for the data processing configuration. "
+                    "Focus on logical inconsistencies, suboptimal settings, and actionable improvements."
+                ),
+                tool_schema={
+                    "type": "object",
+                    "properties": {
+                        "insights": {
+                            "type": "array",
+                            "description": "Up to 5 concise, actionable recommendations or issues",
+                            "items": {"type": "string"},
+                            "maxItems": 5,
+                        }
+                    },
+                    "required": ["insights"],
+                },
+                system_prompt=system_prompt,
+                max_tokens=512,
             )
-            
-            # Parse LLM recommendations
-            llm_insights = self._parse_llm_validation(response)
-            
-            # Add LLM insights as recommendations
-            for insight in llm_insights:
+
+            for insight in tool_result.get("insights", []):
                 result.recommendations.append(insight)
-                
+
         except Exception as e:
             logger.warning(f"LLM validation failed: {e}")
-            # Don't fail validation if LLM is unavailable
+            # Don't fail overall validation if LLM is unavailable
     
     def _build_validation_prompt(
         self,
@@ -413,26 +425,6 @@ class ReadinessJudge:
                 tools.append(name)
         
         return tools
-    
-    def _parse_llm_validation(self, response: str) -> List[str]:
-        """Parse LLM validation response into actionable insights."""
-        insights = []
-        
-        # Simple parsing - look for numbered points or bullet points
-        lines = response.split('\n')
-        for line in lines:
-            line = line.strip()
-            if line and (line.startswith(('1.', '2.', '3.', '4.', '5.', '-', '•'))):
-                # Clean up the line
-                cleaned = line.lstrip('12345.-• ').strip()
-                if cleaned:
-                    insights.append(cleaned)
-        
-        # If no structured points found, add the whole response as one insight
-        if not insights and response.strip():
-            insights.append(response.strip())
-        
-        return insights[:5]  # Limit to 5 insights
     
     def get_validation_summary(self, result: ValidationResult) -> str:
         """Get a human-readable validation summary."""

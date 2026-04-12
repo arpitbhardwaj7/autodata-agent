@@ -484,19 +484,63 @@ class ConfigurationFlow:
         value = user_input.lower().strip()
         targets = self.collected_params.get("y_column", [])
 
+        confirm_words = ["yes", "confirm", "correct", "right", "ok", "yep", "sure", "all good", "looks good"]
+
+        # ── Pending-confirmation sub-state ──────────────────────────────────────
+        # When Claude has interpreted a free-text correction we show the user what
+        # was understood and wait for an explicit confirm / re-do before committing.
+        if self.progress_data.get("awaiting_task_type_confirm"):
+            if any(w in value for w in confirm_words):
+                # User confirmed — commit the pending types
+                task_types = self.progress_data.pop("pending_task_types")
+                self.progress_data.pop("awaiting_task_type_confirm", None)
+                self.collected_params["task_types"] = task_types
+                self.progress_data["current_step"] = 4
+                self.current_state = ConfigurationState.OUTPUT_SIZE
+                return self._get_output_size_prompt(dataset)
+            else:
+                # User wants to correct again — clear pending state and re-show prompt
+                self.progress_data.pop("pending_task_types", None)
+                self.progress_data.pop("awaiting_task_type_confirm", None)
+                return self._get_task_type_prompt(dataset)
+        # ────────────────────────────────────────────────────────────────────────
+
         # Build the inferred defaults
         task_types = [
             self.progress_data.get(f"inferred_type_{i}", self._infer_task_type(col, dataset))
             for i, col in enumerate(targets)
         ]
 
-        confirm_words = ["yes", "confirm", "correct", "right", "ok", "yep", "sure", "all good", "looks good"]
         if any(w in value for w in confirm_words):
-            # Accept all inferred types as-is
+            # User confirmed the displayed inferred types — commit directly
             pass
         else:
-            # Use Claude to interpret any free-text correction — no fragile regex.
-            task_types = await self._parse_task_type_corrections(user_input, targets, task_types)
+            # Claude interprets the free-text correction via tool use
+            corrected = await self._parse_task_type_corrections(user_input, targets, task_types)
+
+            if corrected != task_types:
+                # Show the user what Claude understood and ask them to confirm
+                lines = [
+                    f"  **{col}** → **{t.title()}**"
+                    for col, t in zip(targets, corrected)
+                ]
+                self.progress_data["pending_task_types"] = corrected
+                self.progress_data["awaiting_task_type_confirm"] = True
+                return {
+                    "message": (
+                        "Here's what I understood from your correction:\n\n"
+                        + "\n".join(lines)
+                        + "\n\nShall I proceed with these, or would you like to adjust again?"
+                    ),
+                    "buttons": [
+                        {"id": "confirm_types", "text": "Yes, proceed", "value": "confirm", "recommended": True},
+                        {"id": "redo_types", "text": "Let me correct again", "value": "redo", "recommended": False},
+                    ],
+                    "button_type": "single_select",
+                    "allow_text_input": True,
+                }
+            # Corrections matched inferred — no visible change, no need to confirm
+            task_types = corrected
 
         self.collected_params["task_types"] = task_types
         self.progress_data["current_step"] = 4
@@ -507,51 +551,60 @@ class ConfigurationFlow:
         self, user_input: str, targets: List[str], current_types: List[str]
     ) -> List[str]:
         """
-        Ask Claude to interpret a free-text task-type correction and return the
-        updated list. Falls back to current_types unchanged if anything goes wrong.
+        Use Claude tool use to interpret a free-text task-type correction.
+        The tool schema enforces valid values, so no regex or JSON parsing is needed.
+        Falls back to current_types unchanged if the call fails.
         """
-        import json
-
         column_lines = "\n".join(
             f"  {i+1}. {col} — currently: {t}"
             for i, (col, t) in enumerate(zip(targets, current_types))
         )
 
         prompt = (
-            "You are helping configure a machine learning pipeline. "
-            "The user was shown a list of target columns with inferred task types "
-            "(classification or regression) and asked to confirm or correct them.\n\n"
+            "The user was shown target columns with inferred task types and asked to confirm "
+            "or correct them.\n\n"
             f"Columns and their current task types:\n{column_lines}\n\n"
             f"The user replied: \"{user_input}\"\n\n"
-            "Return ONLY a valid JSON array with one entry per column in the same order, "
-            "each entry being exactly \"classification\" or \"regression\". "
-            "If the user's message is ambiguous or unrelated, keep the current type. "
-            "Example output for 3 columns: [\"classification\", \"regression\", \"classification\"]"
+            "Apply any corrections the user requested. If a column's type is ambiguous or "
+            "the user didn't mention it, keep the current type."
         )
 
         try:
-            response = await self.claude_client.generate_response(
+            result = await self.claude_client.call_with_tool(
                 prompt,
-                system_prompt="You are a concise JSON-only assistant. Output only the JSON array, no explanation.",
-                max_tokens=100,
-                temperature=0,
+                tool_name="update_task_types",
+                tool_description=(
+                    "Set the final task type for each target column in order. "
+                    "Use 'classification' for categorical targets and 'regression' for numeric ones."
+                ),
+                tool_schema={
+                    "type": "object",
+                    "properties": {
+                        "task_types": {
+                            "type": "array",
+                            "description": (
+                                f"Task type for each of the {len(targets)} target columns, "
+                                "in the same order they were listed"
+                            ),
+                            "items": {
+                                "type": "string",
+                                "enum": ["classification", "regression"],
+                            },
+                            "minItems": len(targets),
+                            "maxItems": len(targets),
+                        }
+                    },
+                    "required": ["task_types"],
+                },
+                max_tokens=200,
             )
-            # Extract JSON array from response (strip any surrounding text)
-            import re
-            match = re.search(r'\[.*?\]', response, re.DOTALL)
-            if not match:
-                raise ValueError("No JSON array found in response")
-            parsed = json.loads(match.group())
-            if (
-                isinstance(parsed, list)
-                and len(parsed) == len(targets)
-                and all(t in ("classification", "regression") for t in parsed)
-            ):
-                logger.info(f"Claude parsed task type corrections: {parsed}")
+            parsed = result["task_types"]
+            if len(parsed) == len(targets):
+                logger.info(f"Tool-based task type corrections: {parsed}")
                 return parsed
-            raise ValueError(f"Unexpected shape: {parsed}")
+            raise ValueError(f"Returned {len(parsed)} types for {len(targets)} targets")
         except Exception as e:
-            logger.warning(f"_parse_task_type_corrections failed ({e}), keeping inferred types")
+            logger.warning(f"_parse_task_type_corrections tool call failed ({e}), keeping inferred types")
             return current_types
 
     # ================================================================
