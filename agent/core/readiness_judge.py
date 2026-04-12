@@ -214,18 +214,37 @@ class ReadinessJudge:
                 suggestion='Consider including more features for better results'
             ))
         
-        # Media file validation
-        if dataset.info.has_media_columns:
-            media_files = config.get('media_files', {})
-            if not media_files:
-                result.add_check(ValidationCheck(
-                    category='recommended',
-                    parameter='media_files',
-                    status=ValidationStatus.WARNING,
-                    message='Media columns detected but no media files uploaded',
-                    block_submission=False,
-                    suggestion='Upload corresponding media files for better results'
-                ))
+        # Media mode validation — warn if columns detected but mode left at 0
+        image_cols = config.get('image_columns', [])
+        audio_cols = config.get('audio_columns', [])
+        if image_cols and config.get('image_mode', 0) == 0:
+            result.add_check(ValidationCheck(
+                category='recommended',
+                parameter='image_mode',
+                status=ValidationStatus.WARNING,
+                message=f'Image columns detected ({", ".join(image_cols)}) but image processing is disabled',
+                block_submission=False,
+                suggestion='Enable image processing to include image data in synthesis'
+            ))
+        if audio_cols and config.get('audio_mode', 0) == 0:
+            result.add_check(ValidationCheck(
+                category='recommended',
+                parameter='audio_mode',
+                status=ValidationStatus.WARNING,
+                message=f'Audio columns detected ({", ".join(audio_cols)}) but audio processing is disabled',
+                block_submission=False,
+                suggestion='Enable audio processing to include audio data in synthesis'
+            ))
+        # Legacy media_files check
+        if dataset.info.has_media_columns and not image_cols and not audio_cols:
+            result.add_check(ValidationCheck(
+                category='recommended',
+                parameter='media_files',
+                status=ValidationStatus.WARNING,
+                message='Media columns detected but no media files configured',
+                block_submission=False,
+                suggestion='Upload corresponding media files for better results'
+            ))
     
     def _validate_recommended_parameters(
         self,
@@ -235,15 +254,15 @@ class ReadinessJudge:
     ):
         """Validate recommended parameters that improve results."""
         
-        # Output size validation
-        output_size = config.get('output_size')
+        # Output size validation — check both 'output_number' (new) and 'output_size' (legacy)
+        output_size = config.get('output_number') or config.get('output_size')
         if output_size is not None:
             try:
                 output_size = int(output_size)
                 if output_size <= 0:
                     result.add_check(ValidationCheck(
                         category='recommended',
-                        parameter='output_size',
+                        parameter='output_number',
                         status=ValidationStatus.WARNING,
                         message='Output size must be positive',
                         block_submission=False,
@@ -252,7 +271,7 @@ class ReadinessJudge:
                 elif output_size > dataset.info.total_rows * 10:
                     result.add_check(ValidationCheck(
                         category='recommended',
-                        parameter='output_size',
+                        parameter='output_number',
                         status=ValidationStatus.WARNING,
                         message=f'Output size ({output_size:,}) is much larger than input ({dataset.info.total_rows:,})',
                         block_submission=False,
@@ -261,7 +280,7 @@ class ReadinessJudge:
             except (ValueError, TypeError):
                 result.add_check(ValidationCheck(
                     category='recommended',
-                    parameter='output_size',
+                    parameter='output_number',
                     status=ValidationStatus.WARNING,
                     message='Output size must be a valid number',
                     block_submission=False,
@@ -341,31 +360,38 @@ class ReadinessJudge:
         user_context: Optional[Dict[str, Any]] = None
     ) -> str:
         """Build prompt for LLM validation."""
+        output_size = config.get('output_number') or config.get('output_size', 'Not specified')
         return f"""
         Please analyze this data processing configuration for potential issues and improvements:
-        
+
         Dataset Information:
         - Filename: {dataset.info.filename}
         - Rows: {dataset.info.total_rows:,}
         - Columns: {dataset.info.total_columns}
         - Null ratio: {dataset.info.null_ratio:.1%}
         - Has media: {dataset.info.has_media_columns}
-        
+
         Configuration:
-        - Target columns: {config.get('target_columns', [])}
+        - Target columns: {config.get('y_column', config.get('target_columns', []))}
         - Task types: {config.get('task_types', [])}
         - Excluded columns: {config.get('excluded_columns', [])}
-        - Output size: {config.get('output_size', 'Not specified')}
+        - Output size: {output_size}
         - Text mode: {config.get('text_mode', 0)}
         - Tools enabled: {self._get_enabled_tools(config)}
-        
+        - Image processing: mode {config.get('image_mode', 0)}, columns {config.get('image_columns', [])}
+        - Audio processing: mode {config.get('audio_mode', 0)}, columns {config.get('audio_columns', [])}
+        - Anomaly detection: {config.get('enable_anomaly_detection', False)}, ops: {sum(1 for v in config.get('anomaly_params', {}).values() if v)} enabled
+        - Completion: {config.get('enable_completion', False)}, Validation: {config.get('enable_validation', False)}
+        - Advanced: mdh_mode={config.get('mdh_mode', 1)}, zscore={config.get('zscore_limit', '3')}, dsg_mode={config.get('dsg_mode', 'copula')}
+        - Instructions: {config.get('project_description', '') or 'None'}
+
         Please identify:
         1. Any logical inconsistencies
         2. Suboptimal parameter combinations
         3. Missing recommended settings
         4. Potential data quality issues
         5. Suggestions for improvement
-        
+
         Focus on practical recommendations that will improve results.
         """
     

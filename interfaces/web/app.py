@@ -1293,18 +1293,32 @@ def _trigger_backend_processing(session_id: str, collected_config: dict, session
         else:
             backend_task_types.append(t)
 
+    # Build output_preferences from agent-collected selection (or fall back to all-enabled defaults)
+    _agent_output_prefs = collected_config.get('output_preferences', {})
+    _output_preferences = {
+        "dtc_output":            _agent_output_prefs.get('dtc_output', True),
+        "mdh_output":            _agent_output_prefs.get('mdh_output', True),
+        "dor_output":            _agent_output_prefs.get('dor_output', True),
+        "cds_output":            _agent_output_prefs.get('cds_output', True),
+        "dsm_output":            _agent_output_prefs.get('dsm_output', True),
+        "dsg_output":            _agent_output_prefs.get('dsg_output', True),
+        "dtc_use_tool":          collected_config.get('enable_dtc', True),
+        "mdh_use_tool":          collected_config.get('enable_mdh', True),
+        "dor_use_tool":          collected_config.get('enable_dor', False),
+        "cds_use_tool":          collected_config.get('enable_cds', True),
+        "dsm_use_tool":          collected_config.get('enable_dsm', True),
+        "dsg_use_tool":          collected_config.get('enable_dsg', True),
+        "multimodal_output":     _agent_output_prefs.get('multimodal_output', True),
+        "pipeline_report_output": _agent_output_prefs.get('pipeline_report_output', True),
+        "anomaly_report_output": _agent_output_prefs.get('anomaly_report_output', False),
+    }
+
     form_data = {
         'yColumns':          json.dumps(collected_config.get('y_column', [])),
         'taskTypes':         json.dumps(backend_task_types),
         'outputNumber':      str(collected_config.get('output_number', 1000)),
         'excludedColumns':   json.dumps(collected_config.get('excluded_columns', [])),
-        'outputPreferences': json.dumps({
-            "dtc_output": True, "mdh_output": True, "dor_output": True,
-            "cds_output": True, "dsm_output": True, "dsg_output": True,
-            "dtc_use_tool": True, "mdh_use_tool": True, "dor_use_tool": True,
-            "cds_use_tool": True, "dsm_use_tool": True, "dsg_use_tool": True,
-            "multimodal_output": True, "pipeline_report_output": True
-        }),
+        'outputPreferences': json.dumps(_output_preferences),
         'anomalyParams': json.dumps(collected_config.get('anomaly_params', {})),
         'completionParams': json.dumps(
             collected_config.get('completion_params', {"enabled": False})
@@ -1314,15 +1328,15 @@ def _trigger_backend_processing(session_id: str, collected_config: dict, session
         ),
         'textMode':         str(collected_config.get('text_mode', 0)),
         'textCleaning':     'true' if collected_config.get('text_cleaning', True) else 'false',
-        'audioMode':        '0',
-        'imageMode':        '0',
-        'audioColumns':     '[]',
-        'imageColumns':     '[]',
+        'audioMode':        str(collected_config.get('audio_mode', 0)),
+        'imageMode':        str(collected_config.get('image_mode', 0)),
+        'audioColumns':     json.dumps(collected_config.get('audio_columns', [])),
+        'imageColumns':     json.dumps(collected_config.get('image_columns', [])),
         'mdhMode':          str(collected_config.get('mdh_mode', 1)),
-        'similarityP':      str(collected_config.get('dsm_similariyP', 0.99)),
+        'similarityP':      str(collected_config.get('dsm_similariyP', 0.0)),
         'zscoreLimit':      str(collected_config.get('zscore_limit', '3')),
         'retraining':       'false',
-        'promptText':       ''
+        'promptText':       collected_config.get('project_description', ''),
     }
 
     logger.info(f"POST /process-data → y={collected_config.get('y_column')}, "
@@ -1801,27 +1815,31 @@ def handle_start_processing():
             else:
                 backend_task_types.append(task_type)  # Keep as-is if already in backend format
         
+        _agent_out_prefs = collected_config.get('output_preferences', {})
+        _output_prefs = {
+            "dtc_output":             _agent_out_prefs.get('dtc_output', True),
+            "mdh_output":             _agent_out_prefs.get('mdh_output', True),
+            "dor_output":             _agent_out_prefs.get('dor_output', True),
+            "cds_output":             _agent_out_prefs.get('cds_output', True),
+            "dsm_output":             _agent_out_prefs.get('dsm_output', True),
+            "dsg_output":             _agent_out_prefs.get('dsg_output', True),
+            "dtc_use_tool":           collected_config.get('enable_dtc', True),
+            "mdh_use_tool":           collected_config.get('enable_mdh', True),
+            "dor_use_tool":           collected_config.get('enable_dor', False),
+            "cds_use_tool":           collected_config.get('enable_cds', True),
+            "dsm_use_tool":           collected_config.get('enable_dsm', True),
+            "dsg_use_tool":           collected_config.get('enable_dsg', True),
+            "multimodal_output":      _agent_out_prefs.get('multimodal_output', True),
+            "pipeline_report_output": _agent_out_prefs.get('pipeline_report_output', True),
+            "anomaly_report_output":  _agent_out_prefs.get('anomaly_report_output', False),
+        }
+
         form_data = {
             'yColumns': json.dumps(y_columns),
             'taskTypes': json.dumps(backend_task_types),
             'outputNumber': output_number,
             'excludedColumns': json.dumps(excluded_columns),
-            'outputPreferences': json.dumps({
-                "dtc_output": True,
-                "mdh_output": True,
-                "dor_output": True,
-                "cds_output": True,
-                "dsm_output": True,
-                "dsg_output": True,
-                "dtc_use_tool": True,
-                "mdh_use_tool": True,
-                "dor_use_tool": True,
-                "cds_use_tool": True,
-                "dsm_use_tool": True,
-                "dsg_use_tool": True,
-                "multimodal_output": True,
-                "pipeline_report_output": True
-            }),
+            'outputPreferences': json.dumps(_output_prefs),
             'anomalyParams': json.dumps(collected_config.get('anomaly_params', {})),
             'completionParams': json.dumps(
                 collected_config.get('completion_params', {"enabled": False})
@@ -1833,13 +1851,13 @@ def handle_start_processing():
             'mdhMode': str(collected_config.get('mdh_mode', 1)),
             'textCleaning': 'true' if collected_config.get('text_cleaning', True) else 'false',
             'textMode': str(collected_config.get('text_mode', 0)),
-            'audioMode': '0',
-            'imageMode': '0',
-            'audioColumns': '[]',
-            'imageColumns': '[]',
-            'similarityP': str(collected_config.get('dsm_similariyP', 0.99)),
+            'audioMode': str(collected_config.get('audio_mode', 0)),
+            'imageMode': str(collected_config.get('image_mode', 0)),
+            'audioColumns': json.dumps(collected_config.get('audio_columns', [])),
+            'imageColumns': json.dumps(collected_config.get('image_columns', [])),
+            'similarityP': str(collected_config.get('dsm_similariyP', 0.0)),
             'retraining': 'false',
-            'promptText': ''
+            'promptText': collected_config.get('project_description', ''),
         }
         
         logger.info(f"Backend Form Data: {form_data}")
