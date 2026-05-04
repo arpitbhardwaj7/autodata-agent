@@ -13,7 +13,7 @@ import time
 import sys
 import asyncio
 from datetime import datetime, timedelta
-from flask import Flask, render_template, request, jsonify, session
+from flask import Flask, render_template, request, jsonify, session, redirect, url_for
 from flask_socketio import SocketIO, emit
 from flask_cors import CORS
 from werkzeug.utils import secure_filename
@@ -75,7 +75,7 @@ app.config['UPLOAD_FOLDER'] = upload_folder
 app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16MB max file size
 
 # SocketIO for real-time communication
-socketio = SocketIO(app, cors_allowed_origins="*")
+socketio = SocketIO(app, cors_allowed_origins="*", async_mode='threading')
 
 # Backend configuration
 BACKEND_BASE_URL = os.getenv('BACKEND_BASE_URL', 'https://autodata.datatoolpack.com')
@@ -83,6 +83,18 @@ BACKEND_TIMEOUT = int(os.getenv('BACKEND_TIMEOUT', '30'))
 
 # Ensure upload directory exists
 os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
+
+
+@app.before_request
+def require_login():
+    """Redirect unauthenticated requests to the login page."""
+    exempt = (
+        request.path.startswith('/login') or
+        request.path.startswith('/socket.io') or
+        request.path.startswith('/static')
+    )
+    if not exempt and not session.get('authenticated'):
+        return redirect(url_for('login'))
 
 # Allowed file extensions
 ALLOWED_EXTENSIONS = {'csv', 'xlsx', 'xls', 'json', 'parquet'}
@@ -94,37 +106,43 @@ def allowed_file(filename):
 
 class BackendClient:
     """HTTP client for communicating with the Datatoolpacks backend."""
-    
+
     def __init__(self, base_url: str, timeout: int = 30):
         self.base_url = base_url.rstrip('/')
         self.timeout = timeout
         self.session = requests.Session()
         self.access_code = os.getenv('AUTODATA_ACCESS_CODE')
         self.authenticated = False
-        
+        self._csrf_token: str | None = None
+
     def authenticate(self):
-        """Authenticate with the backend using access code."""
+        """Authenticate with the backend and fetch CSRF token."""
         if not self.access_code:
             logger.error("No access code configured")
             return False
-            
+
         try:
-            # Login with access code
-            login_data = {'passcode': self.access_code}
             response = self.session.post(
                 f"{self.base_url}/auth/login",
-                json=login_data,
+                json={'passcode': self.access_code},
                 timeout=self.timeout
             )
-            
-            if response.status_code == 200:
-                self.authenticated = True
-                logger.info("Successfully authenticated with backend")
-                return True
-            else:
+
+            if response.status_code != 200:
                 logger.error(f"Authentication failed: {response.status_code} - {response.text}")
                 return False
-                
+
+            # Fetch CSRF token immediately after login
+            csrf_resp = self.session.get(
+                f"{self.base_url}/auth/csrf-token",
+                timeout=self.timeout
+            )
+            csrf_resp.raise_for_status()
+            self._csrf_token = csrf_resp.json().get("csrf_token")
+            self.authenticated = True
+            logger.info("Successfully authenticated and fetched CSRF token")
+            return True
+
         except Exception as e:
             logger.error(f"Authentication error: {e}")
             return False
@@ -134,7 +152,7 @@ class BackendClient:
         import time
         import json
         
-        url = f"{self.base_url}/{endpoint}"
+        url = f"{self.base_url}/{endpoint.lstrip('/')}"
         kwargs.setdefault('timeout', self.timeout)
         
         # Enhanced request logging
@@ -161,14 +179,20 @@ class BackendClient:
                 logger.error("❌ Authentication failed - cannot make request")
                 raise requests.exceptions.RequestException("Authentication failed")
         
+        # Attach CSRF token to all POST requests
+        if method.upper() == 'POST' and self._csrf_token:
+            headers = kwargs.pop('headers', {})
+            headers['X-CSRF-Token'] = self._csrf_token
+            kwargs['headers'] = headers
+
         # Track request timing
         start_time = time.time()
-        
+
         # First attempt
         try:
             logger.info(f"📤 Making {method} request to {url}")
             logger.info(f"⏱️  Timeout: {kwargs.get('timeout')} seconds")
-            
+
             response = self.session.request(method, url, **kwargs)
             
             # Calculate response time
@@ -221,26 +245,27 @@ class BackendClient:
             except:
                 logger.error(f"❌ Error response (raw): {e.response.text[:500]}")
             
-            # If we get 401 Unauthorized, try to authenticate and retry
-            if e.response.status_code == 401:
-                logger.info("🔄 Received 401, attempting re-authentication...")
-                self.authenticated = False  # Reset authentication status
+            # Re-auth and retry on 401 (session expired) or 403 (CSRF invalid)
+            if e.response.status_code in (401, 403):
+                logger.info(f"🔄 Received {e.response.status_code}, re-authenticating...")
+                self.authenticated = False
                 if self.authenticate():
-                    # Retry the request after authentication
+                    # Reattach fresh CSRF token for POST requests
+                    if method.upper() == 'POST' and self._csrf_token:
+                        headers = kwargs.pop('headers', {})
+                        headers['X-CSRF-Token'] = self._csrf_token
+                        kwargs['headers'] = headers
                     try:
-                        logger.info(f"🔁 Retrying request after re-authentication...")
+                        logger.info("🔁 Retrying request after re-authentication...")
                         retry_start = time.time()
                         response = self.session.request(method, url, **kwargs)
                         retry_time = time.time() - retry_start
-                        
-                        # Log retry response
                         logger.info(f"📥 RETRY RESPONSE: {response.status_code} {response.reason} ({retry_time:.2f}s)")
-                        
                         response.raise_for_status()
                         logger.info(f"✅ Retry successful: {method} {url}")
                         return response
                     except requests.exceptions.RequestException as retry_e:
-                        logger.error(f"💥 Backend request failed after authentication: {method} {url} - {retry_e}")
+                        logger.error(f"💥 Backend request failed after re-authentication: {method} {url} - {retry_e}")
                         raise
                 else:
                     logger.error("❌ Re-authentication failed, cannot retry request")
@@ -836,13 +861,53 @@ def generate_dataset_summary_message(validation_result, file_info):
         return f'<div style="font-family: sans-serif; font-size: 13.5px; line-height: 1.8;">{filename} · {rows:,} rows × {cols} columns · Unknown size · ⚠️ Analysis incomplete<br><br>Ready for configuration - I\'ll guide you through 6 steps.</div>'
 
 
+@app.route('/login', methods=['GET'])
+def login():
+    """Login page."""
+    if session.get('authenticated'):
+        return redirect(url_for('index'))
+    return render_template('login.html')
+
+
+@app.route('/login', methods=['POST'])
+def do_login():
+    """Verify access passcode against the backend."""
+    passcode = request.form.get('passcode', '').replace(' ', '')
+    if not passcode:
+        return render_template('login.html', error="Please enter your access passcode.")
+    try:
+        resp = requests.post(
+            f"{BACKEND_BASE_URL}/auth/login",
+            json={'passcode': passcode},
+            timeout=BACKEND_TIMEOUT
+        )
+        if resp.status_code == 200:
+            session['authenticated'] = True
+            session['session_id'] = str(uuid.uuid4())
+            backend_client.access_code = passcode
+            backend_client.authenticate()
+            return redirect(url_for('index'))
+        else:
+            return render_template('login.html', error="Invalid access code. Please try again.")
+    except Exception as e:
+        logger.error(f"Login error: {e}")
+        return render_template('login.html', error="Could not reach the server. Please try again.")
+
+
+@app.route('/logout')
+def logout():
+    """Clear session and return to login."""
+    session.clear()
+    return redirect(url_for('login'))
+
+
 @app.route('/')
 def index():
     """Main chat interface."""
     if 'session_id' not in session:
         session['session_id'] = str(uuid.uuid4())
-    
-    return render_template('index.html', 
+
+    return render_template('index.html',
         session_id=session['session_id'],
         backend_url=BACKEND_BASE_URL
     )

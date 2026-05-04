@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Access AutoData Agent</title>
+<link href="https://fonts.googleapis.com/css2?family=72:wght@400;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --shell-bg: #354a5e;
+    --shell-height: 44px;
+    --brand: #0070f2;
+    --brand-dark: #0064d9;
+    --brand-light: #e8f4ff;
+    --surface: #ffffff;
+    --surface-2: #f5f6f7;
+    --border: #d9dbdd;
+    --border-strong: #bfc3c7;
+    --text-primary: #1d2d3e;
+    --text-secondary: #556b82;
+    --text-muted: #8696a8;
+    --success: #107e3e;
+    --success-bg: #f1fdf6;
+    --error: #bb0000;
+    --error-bg: #fff1f1;
+    --error-border: #e8a0a0;
+    --font: '72', 'Segoe UI', sans-serif;
+    --radius: 4px;
+    --shadow-card: 0 1px 4px rgba(0,0,0,0.10), 0 0 1px rgba(0,0,0,0.06);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--font);
+    font-size: 14px;
+    color: var(--text-primary);
+    background: var(--surface-2);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Shell */
+  .shell {
+    height: var(--shell-height);
+    background: var(--shell-bg);
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 100;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+  }
+  .shell-breadcrumb h3 {
+    color: white;
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  /* Page centering */
+  .login-page {
+    margin-top: var(--shell-height);
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 32px 16px 48px;
+    gap: 0;
+  }
+
+  /* Card */
+  .login-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-card);
+    width: 100%;
+    max-width: 420px;
+    padding: 36px 32px 28px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+  }
+
+  /* Lock icon */
+  .lock-icon {
+    width: 52px;
+    height: 52px;
+    background: var(--brand);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 18px;
+    flex-shrink: 0;
+  }
+  .lock-icon svg {
+    width: 24px;
+    height: 24px;
+    fill: white;
+  }
+
+  /* Headings */
+  .login-title {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--text-primary);
+    text-align: center;
+    margin-bottom: 6px;
+  }
+  .login-sub {
+    font-size: 13px;
+    color: var(--text-secondary);
+    text-align: center;
+    margin-bottom: 24px;
+  }
+
+  /* Error banner */
+  .error-banner {
+    width: 100%;
+    background: var(--error-bg);
+    border: 1px solid var(--error-border);
+    border-radius: var(--radius);
+    color: var(--error);
+    font-size: 13px;
+    padding: 10px 12px;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .error-banner svg {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+    fill: var(--error);
+  }
+
+  /* Form */
+  .login-form {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .field-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-bottom: 6px;
+  }
+
+  .input-wrap {
+    position: relative;
+    width: 100%;
+  }
+  .input-wrap input {
+    width: 100%;
+    height: 40px;
+    background: var(--surface-2);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    padding: 0 40px 0 12px;
+    font-family: var(--font);
+    font-size: 15px;
+    letter-spacing: 0.06em;
+    color: var(--text-primary);
+    outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .input-wrap input::placeholder {
+    color: var(--text-muted);
+    letter-spacing: 0.04em;
+  }
+  .input-wrap input:focus {
+    border-color: var(--brand);
+    box-shadow: 0 0 0 2px rgba(0,112,242,0.15);
+    background: white;
+  }
+  .toggle-btn {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 2px;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+  }
+  .toggle-btn:hover { color: var(--text-secondary); }
+  .toggle-btn svg { width: 18px; height: 18px; }
+
+  /* Progress bar + counter */
+  .progress-track {
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    margin-top: 6px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: var(--brand);
+    border-radius: 2px;
+    transition: width 0.15s;
+    width: 0%;
+  }
+  .digit-counter {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 4px;
+    margin-bottom: 20px;
+    text-align: right;
+  }
+
+  /* Submit button */
+  .btn-access {
+    width: 100%;
+    height: 42px;
+    background: var(--brand);
+    color: white;
+    border: none;
+    border-radius: var(--radius);
+    font-family: var(--font);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: background 0.15s, opacity 0.15s;
+  }
+  .btn-access:hover:not(:disabled) { background: var(--brand-dark); }
+  .btn-access:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .btn-access svg { width: 16px; height: 16px; fill: white; }
+
+  /* Spinner (shown during submission) */
+  .spinner {
+    display: none;
+    width: 16px;
+    height: 16px;
+    border: 2px solid rgba(255,255,255,0.4);
+    border-top-color: white;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Divider */
+  .divider {
+    width: 100%;
+    height: 1px;
+    background: var(--border);
+    margin: 24px 0 20px;
+  }
+
+  /* Feature list */
+  .features {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .feature-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .feature-check {
+    width: 20px;
+    height: 20px;
+    background: var(--success-bg);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+  .feature-check svg {
+    width: 12px;
+    height: 12px;
+    stroke: var(--success);
+    stroke-width: 2.5;
+    fill: none;
+  }
+  .feature-text strong {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-bottom: 1px;
+  }
+  .feature-text span {
+    font-size: 12px;
+    color: var(--text-secondary);
+    line-height: 1.4;
+  }
+
+  /* Footer */
+  .login-footer {
+    margin-top: 28px;
+    font-size: 12px;
+    color: var(--text-muted);
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+
+<header class="shell">
+  <div class="shell-breadcrumb">
+    <h3>Datatoolpacks AutoData Agent</h3>
+  </div>
+</header>
+
+<div class="login-page">
+  <div class="login-card">
+
+    <div class="lock-icon">
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <path d="M18 11H6V8a6 6 0 0112 0v3zm-6 7a2 2 0 100-4 2 2 0 000 4zm8-7V8A8 8 0 004 8v3H2v11h20V11h-2z"/>
+      </svg>
+    </div>
+
+    <div class="login-title">Access AutoData Agent</div>
+    <div class="login-sub">Enter your 12-digit access passcode</div>
+
+    {% if error %}
+    <div class="error-banner">
+      <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>
+      {{ error }}
+    </div>
+    {% endif %}
+
+    <form class="login-form" method="POST" action="/login" id="loginForm">
+      <div class="field-label">Access Passcode</div>
+      <div class="input-wrap">
+        <input
+          type="password"
+          id="passcodeInput"
+          name="passcode"
+          placeholder="1234 5678 9012"
+          autocomplete="off"
+          spellcheck="false"
+          autofocus
+        />
+        <button type="button" class="toggle-btn" id="toggleBtn" title="Show/hide passcode">
+          <svg id="eyeIcon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+            <circle cx="12" cy="12" r="3"/>
+          </svg>
+        </button>
+      </div>
+      <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+      <div class="digit-counter" id="digitCounter">0/12 digits</div>
+
+      <button type="submit" class="btn-access" id="submitBtn" disabled>
+        <svg id="btnIcon" viewBox="0 0 24 24"><path d="M12 2a5 5 0 100 10A5 5 0 0012 2zm0 12c-5.33 0-8 2.67-8 4v2h16v-2c0-1.33-2.67-4-8-4z"/></svg>
+        <div class="spinner" id="spinner"></div>
+        <span id="btnLabel">Access System</span>
+      </button>
+    </form>
+
+    <div class="divider"></div>
+
+    <div class="features">
+      <div class="feature-item">
+        <div class="feature-check">
+          <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+        </div>
+        <div class="feature-text">
+          <strong>Secure Data</strong>
+          <span>Your data is always encrypted and protected. Every dataset and output stays safe within this system.</span>
+        </div>
+      </div>
+      <div class="feature-item">
+        <div class="feature-check">
+          <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+        </div>
+        <div class="feature-text">
+          <strong>High Speed Processing</strong>
+          <span>Complete complex data transformations faster with optimized performance.</span>
+        </div>
+      </div>
+      <div class="feature-item">
+        <div class="feature-check">
+          <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+        </div>
+        <div class="feature-text">
+          <strong>Machine Learning &amp; Deep Learning Ready</strong>
+          <span>Output files are ready to train ML &amp; DL models.</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="login-footer">Datatoolpack AutoData &copy;2026</div>
+</div>
+
+<script>
+  const input = document.getElementById('passcodeInput');
+  const counter = document.getElementById('digitCounter');
+  const fill = document.getElementById('progressFill');
+  const btn = document.getElementById('submitBtn');
+  const toggleBtn = document.getElementById('toggleBtn');
+  const eyeIcon = document.getElementById('eyeIcon');
+  const spinner = document.getElementById('spinner');
+  const btnIcon = document.getElementById('btnIcon');
+  const form = document.getElementById('loginForm');
+
+  const EYE_OPEN = `<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>`;
+  const EYE_CLOSED = `<path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>`;
+
+  function getDigits(val) {
+    return val.replace(/\D/g, '');
+  }
+
+  function formatCode(digits) {
+    // Groups of 4: XXXX XXXX XXXX
+    return digits.match(/.{1,4}/g)?.join(' ') ?? digits;
+  }
+
+  input.addEventListener('input', function () {
+    const raw = getDigits(input.value);
+    const capped = raw.slice(0, 12);
+    const formatted = formatCode(capped);
+
+    // Only reformat when not in password mode (would scramble positions)
+    if (input.type === 'text') {
+      const cursor = input.selectionStart;
+      input.value = formatted;
+      // Restore cursor adjusted for added spaces
+      try { input.setSelectionRange(cursor, cursor); } catch(e) {}
+    }
+
+    const count = capped.length;
+    counter.textContent = `${count}/12 digits`;
+    fill.style.width = `${(count / 12) * 100}%`;
+    btn.disabled = count !== 12;
+  });
+
+  // Strip formatting before submit so the server receives raw digits
+  form.addEventListener('submit', function () {
+    input.value = getDigits(input.value);
+    btn.disabled = true;
+    btnIcon.style.display = 'none';
+    spinner.style.display = 'block';
+  });
+
+  toggleBtn.addEventListener('click', function () {
+    const isPassword = input.type === 'password';
+    input.type = isPassword ? 'text' : 'password';
+    eyeIcon.innerHTML = isPassword ? EYE_CLOSED : EYE_OPEN;
+
+    // Reformat displayed value when switching to text
+    if (input.type === 'text') {
+      const digits = getDigits(input.value);
+      input.value = formatCode(digits.slice(0, 12));
+    }
+  });
+</script>
+</body>
+</html>
